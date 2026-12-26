@@ -1,8 +1,10 @@
 package io.github.colamong.naite.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.github.colamong.naite.Changes;
+import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.TestDatabase;
@@ -129,8 +131,10 @@ class CorruptionTest {
                 damage = damage(connection, bundle, random);
                 Naite joined = naite.on(connection);
                 checkReads(joined, bundle, random, STATES);
-                if (random.nextInt(4) == 0) {
-                    checkSave(joined, bundle, random);
+                switch (random.nextInt(4)) {
+                    case 0 -> checkSave(joined, bundle, random);
+                    case 1 -> checkRepair(joined, bundle, random);
+                    default -> {}
                 }
             } catch (AssertionError | RuntimeException | OutOfMemoryError e) {
                 throw new AssertionError("seed " + seed + ", damaged " + damage, e);
@@ -186,6 +190,97 @@ class CorruptionTest {
         List<Map<String, String>> states = new ArrayList<>(STATES);
         states.add(state);
         checkReads(joined, bundle, random, states);
+    }
+
+    /** A repair always works, and every version reads afterwards as it did before. */
+    private static void checkRepair(Naite joined, String bundle, Random random) {
+        List<Integer> readable = readable(joined, bundle);
+        Map<String, String> state = Map.of("doc-1", "고친 내용 " + random.nextInt(), "doc-new", "추가");
+
+        assertThat(joined.repair(bundle, VERSIONS, state, Commit.by("repair"))).isEqualTo(VERSIONS + 1);
+
+        assertThat(joined.latest(bundle).orElseThrow().documents()).isEqualTo(state);
+        assertThat(readable(joined, bundle)).isEqualTo(readable);
+        assertThat(joined.save(bundle, VERSIONS + 1, STATES.getFirst())).isEqualTo(VERSIONS + 2);
+        assertThat(joined.read(bundle, VERSIONS + 1).documents()).isEqualTo(state);
+        assertThat(joined.read(bundle, VERSIONS + 2).documents()).isEqualTo(STATES.getFirst());
+    }
+
+    private static List<Integer> readable(Naite joined, String bundle) {
+        List<Integer> readable = new ArrayList<>();
+        for (int version = 1; version <= VERSIONS; version++) {
+            try {
+                assertThat(joined.read(bundle, version).documents()).isEqualTo(STATES.get(version - 1));
+                readable.add(version);
+            } catch (CorruptedVersionException expected) {
+                // Detected.
+            }
+        }
+        return readable;
+    }
+
+    @Test
+    void repairsABundleThatCannotBeSavedAnyMore() throws SQLException {
+        String bundle = "to-repair";
+        naite.save(bundle, 0, Map.of("a", "one", "b", "same"));
+        naite.save(bundle, 1, Map.of("a", "two", "b", "same"));
+        update(bundle, "UPDATE naite_head SET content = '\\x00' WHERE doc_key = 'a' AND bundle_id = ?");
+        Map<String, String> state = Map.of("a", "three", "b", "same");
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.save(bundle, 2, state));
+
+        long damaged = naite.versions(bundle).getFirst().version();
+        assertThat(naite.repair(bundle, damaged, state, Commit.none())).isEqualTo(3);
+
+        assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(state);
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 2));
+        assertThat(naite.save(bundle, 3, Map.of("a", "four"))).isEqualTo(4);
+        assertThat(naite.read(bundle, 3).documents()).isEqualTo(state);
+    }
+
+    /** A new document must not get the number of a row that is deleted in the same statement. */
+    @Test
+    void repairsWhenDocumentNumbersAreDamaged() throws SQLException {
+        for (String damage : List.of(
+                "UPDATE naite_head SET doc_id = 3 WHERE doc_id = 1 AND bundle_id = ?",
+                "UPDATE naite_head SET doc_id = -2147483647 WHERE doc_id = 2 AND bundle_id = ?",
+                "UPDATE naite_head SET doc_id = 2147483647 WHERE doc_id = 2 AND bundle_id = ?",
+                "UPDATE naite_bundle SET next_doc_id = 2147483647 WHERE id = ?",
+                "UPDATE naite_bundle SET next_doc_id = -1 WHERE id = ?")) {
+            String bundle = "numbers-" + damage.hashCode();
+            Map<String, String> first = Map.of("a", "one", "b", "two");
+            Map<String, String> repaired = Map.of("a", "three", "b", "two", "c", "new");
+            naite.save(bundle, 0, first);
+            update(bundle, damage);
+
+            assertThat(naite.repair(bundle, 1, repaired, Commit.none())).as(damage).isEqualTo(2);
+            Map<String, String> next = Map.of("b", "four", "d", "new");
+            assertThat(naite.save(bundle, 2, next)).as(damage).isEqualTo(3);
+
+            assertThat(naite.read(bundle, 1).documents()).as(damage).isEqualTo(first);
+            assertThat(naite.read(bundle, 2).documents()).as(damage).isEqualTo(repaired);
+            assertThat(naite.read(bundle, 3).documents()).as(damage).isEqualTo(next);
+        }
+    }
+
+    @Test
+    void repairDoesNotHideADamagedSize() throws SQLException {
+        String bundle = "negative-size";
+        naite.save(bundle, 0, Map.of("a", "1"));
+        update(bundle, "UPDATE naite_head SET content_size = -2147483647 WHERE bundle_id = ?");
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 1));
+
+        naite.repair(bundle, 1, Map.of("a", "2"), Commit.none());
+
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 1));
+    }
+
+    private static void update(String bundle, String sql) throws SQLException {
+        try (Connection connection = DATABASE.dataSource().getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        sql.replace("?", "(SELECT id FROM naite_bundle WHERE name = ?)"))) {
+            statement.setString(1, bundle);
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+        }
     }
 
     private static String damage(Connection connection, String bundle, Random random) throws SQLException {

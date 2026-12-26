@@ -114,7 +114,7 @@ public final class VersionWriter {
         boolean delta = !first && !keyframe;
         Head next = new Head(
                 head.version() + 1,
-                notBeforeHead(now.truncatedTo(ChronoUnit.MICROS)),
+                notBefore(head, now),
                 Hashes.state(hashes),
                 commit,
                 nextDocId,
@@ -148,10 +148,7 @@ public final class VersionWriter {
             HeadDoc old = docs.get(entry.getKey());
             bytes += entry.getValue().length - (old == null ? 0 : old.size());
         }
-        if (bytes > Limits.MAX_BUNDLE_BYTES) {
-            throw new IllegalArgumentException(
-                    "the documents of a bundle are longer than " + Limits.MAX_BUNDLE_BYTES + " UTF-8 bytes");
-        }
+        Limits.bundleSize(bytes);
     }
 
     /** Bounds the rows, the bytes and the expanded text that reading an old version takes. */
@@ -169,8 +166,10 @@ public final class VersionWriter {
                 || textBytes > 0 && expandedBytes >= MAX_EXPANSIONS_PER_KEYFRAME * textBytes;
     }
 
-    private Instant notBeforeHead(Instant now) {
-        return head.version() > 0 && now.isBefore(head.createdAt()) ? head.createdAt() : now;
+    /** The time of the next version. Times never go back, and the database keeps microseconds. */
+    static Instant notBefore(Head head, Instant now) {
+        Instant time = now.truncatedTo(ChronoUnit.MICROS);
+        return head.version() > 0 && time.isBefore(head.createdAt()) ? head.createdAt() : time;
     }
 
     private List<UndoPayload.Entry> everything() {

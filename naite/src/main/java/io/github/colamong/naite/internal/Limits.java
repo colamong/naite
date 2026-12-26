@@ -30,6 +30,13 @@ public final class Limits {
         return utf8("document text", text, MAX_DOCUMENT_BYTES);
     }
 
+    static void bundleSize(long bytes) {
+        if (bytes > MAX_BUNDLE_BYTES) {
+            throw new IllegalArgumentException(
+                    "the documents of a bundle are longer than " + MAX_BUNDLE_BYTES + " UTF-8 bytes");
+        }
+    }
+
     public static void commit(Commit commit) {
         if (commit == null) {
             throw new IllegalArgumentException("commit must not be null; use Commit.none()");

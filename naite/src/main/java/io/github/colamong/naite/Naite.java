@@ -2,6 +2,7 @@ package io.github.colamong.naite;
 
 import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Edit;
+import io.github.colamong.naite.internal.HeadRepair;
 import io.github.colamong.naite.internal.Limits;
 import io.github.colamong.naite.internal.VersionRestorer;
 import io.github.colamong.naite.internal.VersionWriter;
@@ -73,12 +74,10 @@ public final class Naite {
      * @param expectedVersion the version this state is based on, or 0 to create the bundle
      * @return the new version
      * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     * @throws CorruptedVersionException if this has to read damaged parts of the latest version; see {@link #repair}
      */
     public long save(String bundle, long expectedVersion, Map<String, String> state, Commit commit) {
-        if (state == null) {
-            throw new IllegalArgumentException("state must not be null");
-        }
-        return write(bundle, expectedVersion, Edit.replace(encode(state)), commit);
+        return write(bundle, expectedVersion, replacement(state), commit);
     }
 
     /** Same as {@link #save(String, long, Changes, Commit)} without an author or a message. */
@@ -98,6 +97,30 @@ public final class Naite {
             throw new IllegalArgumentException("changes must not be null");
         }
         return write(bundle, expectedVersion, Edit.change(encode(changes.puts()), changes.removals()), commit);
+    }
+
+    /**
+     * Saves {@code state} as the whole content of the bundle without reading the text of the latest version. Meant for
+     * a bundle whose latest version is damaged, where {@link #save} throws {@link CorruptedVersionException}. Take the
+     * state from a version that can still be read, or from a copy of your own.
+     *
+     * <p>The damaged version moves to the history as it is, and retention applies as after any save. Reading it, or an
+     * older version that depends on it, still throws {@link CorruptedVersionException}. It is not checked whether the
+     * latest version really is damaged. Each call stores a full copy of that version, so do not use it for ordinary saves.
+     *
+     * @param expectedVersion the latest version of the bundle, which {@link #versions(String)} still lists
+     * @return the new version
+     * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     */
+    public long repair(String bundle, long expectedVersion, Map<String, String> state, Commit commit) {
+        Limits.bundleName(bundle);
+        Limits.commit(commit);
+        if (expectedVersion < 1) {
+            throw new IllegalArgumentException("a bundle without versions cannot be repaired");
+        }
+        Edit edit = replacement(state);
+        return storage.write(bundle, expectedVersion, edit.hint(), session ->
+                HeadRepair.save(session, edit, commit, retention, clock.instant()));
     }
 
     /** Reads the latest version, or nothing if the bundle does not exist. */
@@ -226,6 +249,13 @@ public final class Naite {
         }
         return storage.write(bundle, expectedVersion, edit.hint(), session ->
                 VersionWriter.save(session, edit, commit, retention, clock.instant()));
+    }
+
+    private static Edit replacement(Map<String, String> state) {
+        if (state == null) {
+            throw new IllegalArgumentException("state must not be null");
+        }
+        return Edit.replace(encode(state));
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {

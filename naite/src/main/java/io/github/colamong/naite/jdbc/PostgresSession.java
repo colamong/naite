@@ -23,6 +23,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** One write. The bundle row is locked, or does not exist yet. */
 final class PostgresSession implements WriteSession {
@@ -293,15 +295,16 @@ final class PostgresSession implements WriteSession {
             parameters.add(id);
             parameters.addIntegers(update.removals().stream());
 
+            Set<Integer> existing = docs.stream().map(HeadDoc::id).collect(Collectors.toSet());
             List<HeadContent> changed = update.upserts().stream()
-                    .filter(content -> content.doc().id() < head.nextDocId())
+                    .filter(content -> existing.contains(content.doc().id()))
                     .toList();
             parameters.addIntegers(changed.stream().map(content -> content.doc().id()));
             addContents(parameters, changed);
             parameters.add(id);
 
             List<HeadContent> added = update.upserts().stream()
-                    .filter(content -> content.doc().id() >= head.nextDocId())
+                    .filter(content -> !existing.contains(content.doc().id()))
                     .toList();
             parameters.add(id);
             addInserts(parameters, added);

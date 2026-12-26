@@ -349,6 +349,40 @@ public abstract class StorageContract {
     }
 
     @Test
+    void repairsWithoutLosingAnything() {
+        Naite naite = withVersions(5);
+
+        assertThatExceptionOfType(VersionConflictException.class)
+                .isThrownBy(() -> naite.repair(bundle, 4, Map.of("n", "lost"), Commit.none()));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> naite.repair(bundle, 0, Map.of("n", "0"), Commit.none()));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.repair(bundle, 5, null, Commit.none()));
+        assertThat(naite.repair(bundle, 5, Map.of("n", "6", "new", "추가"), Commit.by("민석"))).isEqualTo(6);
+        saveVersions(naite, 6, 3);
+
+        assertThat(numbers(naite, bundle)).containsExactly(9L, 8L, 7L, 6L, 5L, 4L, 3L, 2L, 1L);
+        assertThat(naite.read(bundle, 6).documents()).isEqualTo(Map.of("n", "6", "new", "추가"));
+        assertThat(naite.read(bundle, 6).author()).contains("민석");
+        for (long version : new long[] {1, 2, 3, 4, 5, 7, 8, 9}) {
+            assertThat(naite.read(bundle, version).documents())
+                    .isEqualTo(Map.of("n", String.valueOf(version), "same", "그대로"));
+        }
+    }
+
+    @Test
+    void repairPrunesAndLimitsLikeASave() {
+        withVersions(5);
+        Naite pruning = newNaite().clock(clock).retention(Retention.keepLast(2)).build();
+        String quarter = "a".repeat(16 * MIB);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> pruning.repair(
+                bundle, 5, Map.of("1", quarter, "2", quarter, "3", quarter, "4", quarter, "5", "a"), Commit.none()));
+        pruning.repair(bundle, 5, Map.of("n", "6"), Commit.none());
+
+        assertThat(numbers(pruning, bundle)).containsExactly(6L, 5L);
+    }
+
+    @Test
     void copiesWhatItIsGivenAndProtectsWhatItReturns() {
         Naite naite = naite();
         Map<String, String> state = new HashMap<>(Map.of("a", "1"));
