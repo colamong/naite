@@ -119,7 +119,7 @@ final class JaversContender implements Contender {
     @Override
     public long save(String bundle, long expected, Map<String, String> state, Set<String> changedKeys) {
         return inTransaction(connection -> {
-            BigDecimal lastCommit = expected == 0 ? BigDecimal.ZERO : version(bundle, expected).lastCommit().valueAsNumber();
+            BigDecimal lastCommit = expected == 0 ? BigDecimal.ZERO : lastCommit(bundle, expected);
             Map<String, String> properties = Map.of(BUNDLE, bundle);
             for (String key : changedKeys) {
                 String text = state.get(key);
@@ -164,6 +164,20 @@ final class JaversContender implements Contender {
             }
             put.executeBatch();
             remove.executeBatch();
+        }
+    }
+
+    private BigDecimal lastCommit(String bundle, long version) throws SQLException {
+        try (PreparedStatement statement = current.get()
+                .prepareStatement("SELECT last_commit FROM bundle_version WHERE bundle = ? AND version = ?")) {
+            statement.setString(1, bundle);
+            statement.setLong(2, version);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new IllegalStateException("no such version");
+                }
+                return result.getBigDecimal(1);
+            }
         }
     }
 

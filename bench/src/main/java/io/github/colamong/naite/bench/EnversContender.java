@@ -162,9 +162,14 @@ final class EnversContender implements Contender {
             sessions.inTransaction(session -> {
                 // Creates a revision even if no document changed.
                 AuditReaderFactory.get(session).getCurrentRevision(Revision.class, true);
-                for (String key : changedKeys) {
+                List<String> keys = List.copyOf(changedKeys);
+                // One query for all of them. The list has null for those that do not exist.
+                List<Doc> docs = session.findMultiple(
+                        Doc.class, keys.stream().map(key -> new DocId(bundle, key)).toList());
+                for (int i = 0; i < keys.size(); i++) {
+                    String key = keys.get(i);
                     String text = state.get(key);
-                    Doc doc = session.find(Doc.class, new DocId(bundle, key));
+                    Doc doc = docs.get(i);
                     if (text == null) {
                         session.remove(doc);
                     } else if (doc == null) {

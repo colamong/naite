@@ -123,7 +123,10 @@ final class Database implements AutoCloseable {
 
     @Override
     public void close() {
-        execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
-        dataSource.close();
+        try {
+            execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        } finally {
+            dataSource.close();
+        }
     }
 }
