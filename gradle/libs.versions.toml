@@ -5,6 +5,8 @@ junit = "6.1.3"
 assertj = "3.27.7"
 postgresql = "42.7.15"
 hikari = "7.1.0"
+jackson = "2.23.1"
+hdrhistogram = "2.2.2"
 
 [libraries]
 zstd = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
@@ -15,3 +17,5 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+jackson = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+hdrhistogram = { module = "org.hdrhistogram:HdrHistogram", version.ref = "hdrhistogram" }

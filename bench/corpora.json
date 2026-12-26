@@ -1,0 +1,79 @@
+[
+  {
+    "id": 1,
+    "repository": "https://github.com/langchain4j/langchain4j.git",
+    "path": "docs/docs/tutorials",
+    "commit": "5b283c75f926fca2b67bc705646e8c2af435b8b6",
+    "versions": 100
+  },
+  {
+    "id": 2,
+    "repository": "https://github.com/spring-projects/spring-batch.git",
+    "path": "spring-batch-docs/modules/ROOT/pages",
+    "commit": "0fbab24ed42500d235b16dc6a6f0ead3496f44fc",
+    "versions": 100
+  },
+  {
+    "id": 3,
+    "repository": "https://github.com/open-telemetry/opentelemetry-java-instrumentation.git",
+    "path": "docs",
+    "commit": "a8560d1d80e4fa7e891999ab462d174d056223cc",
+    "versions": 100
+  },
+  {
+    "id": 4,
+    "repository": "https://github.com/open-telemetry/opentelemetry-java-instrumentation.git",
+    "path": "docs/contributing",
+    "commit": "d5bc275165515e430f91b053c466329f67fbcf51",
+    "versions": 100
+  },
+  {
+    "id": 5,
+    "repository": "https://github.com/open-telemetry/opentelemetry-java.git",
+    "path": "docs",
+    "commit": "b7be20581d0a2dbd7e8d02526f155936aefbb408",
+    "versions": 100
+  },
+  {
+    "id": 6,
+    "repository": "https://github.com/spring-projects/spring-batch.git",
+    "path": "spring-batch-docs/modules/ROOT/pages/step",
+    "commit": "ce019efc4120027116177807faaad7eb87ebcd54",
+    "versions": 28
+  },
+  {
+    "id": 7,
+    "repository": "https://github.com/langchain4j/langchain4j.git",
+    "path": "docs/docs/integrations/image-models",
+    "commit": "fa1342c957c9a1a0c46acd8ea63e67185206cc92",
+    "versions": 70
+  },
+  {
+    "id": 8,
+    "repository": "https://github.com/langchain4j/langchain4j.git",
+    "path": "docs/docs/integrations/web-search-engines",
+    "commit": "fa1342c957c9a1a0c46acd8ea63e67185206cc92",
+    "versions": 52
+  },
+  {
+    "id": 9,
+    "repository": "https://github.com/open-telemetry/opentelemetry-java-instrumentation.git",
+    "path": "CHANGELOG.md",
+    "commit": "a8560d1d80e4fa7e891999ab462d174d056223cc",
+    "versions": 100
+  },
+  {
+    "id": 10,
+    "repository": "https://github.com/open-telemetry/opentelemetry-java.git",
+    "path": "CHANGELOG.md",
+    "commit": "f9a9191c34920f2d7d5ce0f3d285c158e564bfe1",
+    "versions": 100
+  },
+  {
+    "id": 11,
+    "repository": "https://github.com/open-telemetry/opentelemetry-java-instrumentation.git",
+    "path": "",
+    "commit": "a8560d1d80e4fa7e891999ab462d174d056223cc",
+    "versions": 1000
+  }
+]

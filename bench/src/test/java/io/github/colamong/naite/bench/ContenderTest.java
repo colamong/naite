@@ -1,0 +1,58 @@
+package io.github.colamong.naite.bench;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/** A comparison with an opponent that gives wrong answers would mean nothing. */
+@EnabledIfEnvironmentVariable(named = "NAITE_TEST_JDBC_URL", matches = ".+")
+class ContenderTest {
+
+    static Stream<Contender> contenders() {
+        return Stream.of(
+                new NaiteContender(new Database("bench_test_state", 1), NaiteContender.Input.WHOLE_STATE),
+                new NaiteContender(new Database("bench_test_changes", 1), NaiteContender.Input.CHANGES),
+                new SnapshotContender(new Database("bench_test_text", 1), SnapshotContender.Format.TEXT),
+                new SnapshotContender(new Database("bench_test_zstd", 1), SnapshotContender.Format.ZSTD));
+    }
+
+    @ParameterizedTest(autoCloseArguments = false)
+    @MethodSource("contenders")
+    void keepsEveryVersion(Contender contender) {
+        Corpus corpus = Corpus.load(8);
+        int count = corpus.versions().size();
+        try {
+            contender.reset();
+            for (int i = 0; i < count; i++) {
+                for (String bundle : Set.of("a", "b")) {
+                    assertThat(contender.save(bundle, i, corpus.versions().get(i), corpus.changedKeys(i)))
+                            .isEqualTo(i + 1);
+                }
+                contender.vacuumIfDue();
+            }
+            for (int i = 0; i < count; i++) {
+                assertThat(contender.read("a", i + 1)).isEqualTo(corpus.versions().get(i));
+            }
+            assertThat(contender.latest("b")).isEqualTo(corpus.versions().getLast());
+            assertThat(contender.list("a")).isEqualTo(count);
+            Map<String, String> first = corpus.versions().getFirst();
+            assertThat(contender.diff("a", 1, count))
+                    .isEqualTo(Corpus.changedKeys(first, corpus.versions().getLast()).size());
+            assertThat(contender.sizeBytes()).isPositive();
+            assertThatThrownBy(() -> contender.save("a", count - 1, first, Set.of())).isNotNull();
+
+            contender.prune("a", 10);
+            assertThat(contender.list("a")).isEqualTo(10);
+            assertThat(contender.list("b")).isEqualTo(count);
+            assertThat(contender.read("a", count - 9)).isEqualTo(corpus.versions().get(count - 10));
+        } finally {
+            contender.close();
+        }
+    }
+}

@@ -5,3 +5,4 @@ dependencyResolutionManagement {
 }
 
 include("naite")
+include("bench")
