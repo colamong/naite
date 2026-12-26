@@ -46,15 +46,21 @@ dependencies {
   <artifactId>naite-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
+<dependency>
+  <groupId>org.postgresql</groupId>
+  <artifactId>postgresql</artifactId>
+  <scope>runtime</scope>
+</dependency>
 ```
 
 </details>
 
-Inject `Naite`. The three tables are created at startup.
+Inject `Naite`. The three tables are created at startup in the database of `spring.datasource`. All classes below are in the
+package `io.github.colamong.naite`, and `bundle` is a name you choose, such as `"handbook"`.
 
 ```java
 long v1 = naite.save(bundle, 0, Map.of("guide.md", "Hello\n", "faq.md", "Q&A\n"));
-long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n"), Commit.by("ada"));
+long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n", "faq.md", "Q&A\n"), Commit.by("ada"));
 
 BundleDiff diff = naite.diff(bundle, v1, v2);
 System.out.println(diff.toUnifiedDiff());
@@ -64,14 +70,29 @@ System.out.println(naite.read(bundle, v3).documents());
 naite.versions(bundle).forEach(System.out::println);
 ```
 
-A **bundle** is a named set of documents that share one version number. Every save names the version it is based on. If
-someone else saved in the meantime, you get a `VersionConflictException` and nothing is written.
+A **bundle** is a named set of documents that share one version number. Every save names the version it is based on, and `0`
+creates the bundle. If someone else saved in the meantime, you get a `VersionConflictException` and nothing is written.
 
-To send only what changed, use `Changes`:
+**A `Map` is the whole content of the bundle: documents it does not name are removed.** To send only what changed, use
+`Changes`:
 
 ```java
-naite.save(bundle, v3, Changes.builder().put("guide.md", "Hi\n").remove("faq.md").build());
+Snapshot latest = naite.latest(bundle).orElseThrow();
+try {
+    naite.save(bundle, latest.version(), Changes.builder().put("guide.md", "Hi\n").remove("faq.md").build());
+} catch (VersionConflictException e) {
+    // Read the latest version again, then apply the change to it or ask the person who made it.
+}
 ```
+
+Good to know:
+
+- `versions` lists the newest first, with `version()`, `createdAt()`, `author()` and `message()`.
+  `versions(bundle, from, limit)` reads one page.
+- Reading a version that was removed or never existed throws `VersionNotFoundException`. `latest` returns an empty `Optional`
+  if there is no such bundle.
+- A save with the same content still makes a new version, which counts for `keep-last`.
+- The Javadoc has the details; start with [Naite.java](naite/src/main/java/io/github/colamong/naite/Naite.java).
 
 ### Settings
 
@@ -81,8 +102,12 @@ naite.save(bundle, v3, Changes.builder().put("guide.md", "Hi\n").remove("faq.md"
 | `naite.retention.keep-last` | none | Keeps this many of the newest versions of a bundle |
 | `naite.retention.max-age` | none | Removes versions older than this, for example `90d` |
 
-Retention runs after each save, in the same transaction. The latest version always stays. For bundles that nobody saves
-any more, call `naite.prune(bundle, retention)`.
+Retention runs after each save, in the same transaction. The latest version always stays. **With both settings, a version has
+to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is
+`Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`.
+
+For bundles that nobody saves any more, call `naite.prune(bundle, retention)`. naite has no method that lists the bundles, so
+take the names from your own tables.
 
 Inside `@Transactional`, naite takes part in your transaction, so your own tables and the new version are saved together or
 not at all.
@@ -95,6 +120,10 @@ Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // takes part in your transaction
 Naite fake = Naite.inMemory().build();          // for tests
 ```
+
+`on(connection)` never commits, rolls back or closes; that stays with you. Saving through it needs auto-commit off. The
+in-memory variant has no connections, so it throws `UnsupportedOperationException` there: test code that calls `on` against
+PostgreSQL.
 
 ## Compared with what you might use today
 
@@ -169,13 +198,18 @@ Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of
 10,000 races of 32 writers for the same bundle.
 
 What we did not check: we planned to watch three developers who had never seen naite follow this page. That has not
-happened yet. If something here stopped you, [an issue](https://github.com/colamong/naite/issues) helps.
+happened. Instead, three AI agents that had never seen naite started from this page and built small applications. All
+three succeeded, but they had to guess or look into the jar for some things, which are now explained above. Asked whether
+they would use naite, one said yes and two said not yet, mostly because it is 0.x and not on Maven Central. That says
+little about people, so if something here stopped you, [an issue](https://github.com/colamong/naite/issues) helps.
 
 ## Limits
 
 - **0.x.** The API may change in minor versions. What 0.1.0 stored stays readable.
 - **Damage is found, not repaired.** If a document of the latest version is damaged, older versions up to the nearest full copy
-  cannot be read either. You still need backups.
+  cannot be read either, and saving to the bundle fails with `CorruptedVersionException` until you put the row back from a
+  backup. Damage in an older version does not stop new saves.
+- **Not readable in SQL.** Documents are stored compressed, so `psql` shows bytes. Use naite to read them.
 - **Vacuum matters.** A save replaces the latest documents, and PostgreSQL reclaims the old rows later. A bundle that is saved
   much faster than autovacuum runs takes several times more space; the raw results include sizes without any vacuum.
 - **Clocks.** If a server with a clock far ahead saves once, `max-age` removes the versions after it late. Use `keep-last` too.

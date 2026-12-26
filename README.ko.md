@@ -21,7 +21,7 @@ Java 21과 PostgreSQL 16 이상이 필요합니다. Spring Boot 4.1이나 4.2에
 ```kotlin
 repositories {
     mavenCentral()
-    maven("https://colamong.github.io/naite/maven") // 아직 Maven Central에 없습니다
+    maven("https://colamong.github.io/naite/maven") // naite는 아직 Maven Central에 없습니다
 }
 
 dependencies {
@@ -46,15 +46,21 @@ dependencies {
   <artifactId>naite-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
+<dependency>
+  <groupId>org.postgresql</groupId>
+  <artifactId>postgresql</artifactId>
+  <scope>runtime</scope>
+</dependency>
 ```
 
 </details>
 
-`Naite`를 주입받아 씁니다. 표 세 개는 시작할 때 만들어집니다.
+`Naite`를 주입받아 씁니다. 표 세 개는 시작할 때 `spring.datasource`의 DB에 만들어집니다. 아래 클래스는 모두
+`io.github.colamong.naite` 패키지에 있고, `bundle`은 `"handbook"`처럼 직접 정하는 이름입니다.
 
 ```java
 long v1 = naite.save(bundle, 0, Map.of("guide.md", "Hello\n", "faq.md", "Q&A\n"));
-long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n"), Commit.by("ada"));
+long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n", "faq.md", "Q&A\n"), Commit.by("ada"));
 
 BundleDiff diff = naite.diff(bundle, v1, v2);
 System.out.println(diff.toUnifiedDiff());
@@ -64,14 +70,27 @@ System.out.println(naite.read(bundle, v3).documents());
 naite.versions(bundle).forEach(System.out::println);
 ```
 
-**묶음**(bundle)은 버전 번호 하나를 함께 쓰는 문서들입니다. 저장할 때마다 어느 버전을 보고 고쳤는지 적습니다. 그사이 다른 사람이
-저장했다면 `VersionConflictException`이 나고 아무것도 쓰지 않습니다.
+**묶음**(bundle)은 버전 번호 하나를 함께 쓰는 문서들입니다. 저장할 때마다 어느 버전을 보고 고쳤는지 적습니다. 새 묶음을 만들
+때는 `0`을 적습니다. 그사이 다른 사람이 저장했다면 `VersionConflictException`이 나고 아무것도 쓰지 않습니다.
 
-바뀐 문서만 보내려면 `Changes`를 씁니다.
+**`Map`은 묶음의 전체 내용입니다. `Map`에 없는 문서는 지워집니다.** 바뀐 문서만 보내려면 `Changes`를 씁니다.
 
 ```java
-naite.save(bundle, v3, Changes.builder().put("guide.md", "Hi\n").remove("faq.md").build());
+Snapshot latest = naite.latest(bundle).orElseThrow();
+try {
+    naite.save(bundle, latest.version(), Changes.builder().put("guide.md", "Hi\n").remove("faq.md").build());
+} catch (VersionConflictException e) {
+    // 최신 버전을 다시 읽어 변경을 다시 적용하거나, 고친 사람에게 물어봅니다.
+}
 ```
+
+알아 두면 좋은 점입니다.
+
+- `versions`는 최신 버전부터 보여 줍니다. 버전마다 `version()`, `createdAt()`, `author()`, `message()`가 있습니다. 나눠 읽을
+  때는 `versions(bundle, from, limit)`을 씁니다.
+- 지워졌거나 없는 버전을 읽으면 `VersionNotFoundException`이 납니다. 묶음이 없을 때 `latest`는 빈 `Optional`을 돌려줍니다.
+- 내용이 같아도 저장하면 새 버전이 생기고, `keep-last` 개수에도 들어갑니다.
+- 자세한 설명은 Javadoc에 있습니다. [Naite.java](naite/src/main/java/io/github/colamong/naite/Naite.java)부터 보세요.
 
 ### 설정
 
@@ -81,8 +100,12 @@ naite.save(bundle, v3, Changes.builder().put("guide.md", "Hi\n").remove("faq.md"
 | `naite.retention.keep-last` | 없음 | 묶음마다 최근 버전을 이만큼 남깁니다 |
 | `naite.retention.max-age` | 없음 | 이보다 오래된 버전을 지웁니다. 예: `90d` |
 
-보관 정리는 저장할 때마다 같은 트랜잭션에서 합니다. 최신 버전은 항상 남습니다. 더는 저장하지 않는 묶음은
-`naite.prune(bundle, retention)`을 직접 부르세요.
+옛 버전은 저장할 때마다 같은 트랜잭션에서 지웁니다. 최신 버전은 항상 남습니다. **둘 다 설정하면 두 조건을 모두 지킨 버전만
+남습니다.** `max-age`보다 오래된 버전은 `keep-last` 개수 안에 있어도 지워집니다. Java에서는
+`Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`로 씁니다.
+
+더는 저장하지 않는 묶음은 `naite.prune(bundle, retention)`을 직접 부르세요. 묶음 목록을 돌려주는 메서드는 없으므로 이름은
+애플리케이션의 표에서 가져와야 합니다.
 
 `@Transactional` 안에서는 그 트랜잭션에 참여합니다. 애플리케이션의 표와 새 버전이 함께 저장되거나 함께 취소됩니다.
 
@@ -94,6 +117,10 @@ Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // 호출한 쪽의 트랜잭션에 참여
 Naite fake = Naite.inMemory().build();          // 시험용
 ```
+
+`on(connection)`은 커밋, 롤백, 연결 닫기를 하지 않습니다. 모두 호출한 쪽의 몫입니다. 저장하려면 auto-commit을 꺼야 합니다.
+메모리 방식에는 연결이 없어서 `on`을 부르면 `UnsupportedOperationException`이 납니다. `on`을 쓰는 코드는 PostgreSQL로
+시험하세요.
 
 ## 지금 쓰는 방법과 비교
 
@@ -165,14 +192,19 @@ JaVers와 Envers 중 작은 쪽의 3%~47%이고 중앙값은 12%입니다.
 시험에서는 무작위 버전 10만 개를 바이트 단위로 비교하고, 저장된 행을 1만 번 무작위로 망가뜨려 틀린 내용이 한 번도 나오지 않는지
 확인하고, 한 묶음에 32개가 동시에 저장하는 경쟁을 1만 번 되풀이합니다.
 
-**아직 확인하지 못한 것.** naite를 처음 보는 개발자 세 명이 이 문서만 보고 따라 하는 과정을 지켜보려 했지만 아직 하지 못했습니다.
-막히는 곳이 있으면 [이슈](https://github.com/colamong/naite/issues)로 알려 주세요.
+**아직 확인하지 못한 것.** naite를 처음 보는 개발자 세 명이 이 문서만 보고 따라 하는 과정을 지켜보려 했지만 하지 못했습니다. 대신
+naite를 처음 보는 AI 에이전트 셋에게 이 문서를 주고 작은 애플리케이션을 만들게 했습니다. 셋 다 성공했지만, 몇 가지는 추측하거나
+jar에서 찾아야 했습니다. 그 내용은 위에 설명을 넣었습니다.
+naite를 쓰겠느냐는 물음에는 하나가 쓰겠다고, 둘이 아직은 아니라고 답했습니다. 0.x이고 Maven Central에 없다는 점이 주된
+이유였습니다. 이 결과로 사람도 그럴 것이라고 말할 수는 없습니다. 막히는 곳이 있으면
+[이슈](https://github.com/colamong/naite/issues)로 알려 주세요.
 
 ## 한계
 
 - **0.x입니다.** 마이너 버전에서 API가 바뀔 수 있습니다. 0.1.0이 저장한 내용은 이후 버전도 읽습니다.
-- **손상은 찾기만 하고 고치지 못합니다.** 최신 버전의 문서가 깨지면 가장 가까운 전체 복사본까지의 옛 버전도 읽을 수 없습니다. 백업은
-  따로 있어야 합니다.
+- **손상은 찾기만 하고 고치지 못합니다.** 최신 버전의 문서가 깨지면 가장 가까운 전체 복사본까지의 옛 버전도 읽을 수 없습니다. 백업에서
+  그 행을 되돌릴 때까지 저장도 `CorruptedVersionException`으로 실패합니다. 옛 버전이 깨졌을 때는 새로 저장할 수 있습니다.
+- **SQL로 내용을 볼 수 없습니다.** 문서를 압축해 저장하므로 `psql`에는 바이트만 보입니다. naite로 읽어야 합니다.
 - **vacuum이 중요합니다.** 저장하면 최신 문서 행이 바뀌고 옛 행은 PostgreSQL이 나중에 정리합니다. autovacuum보다 훨씬 빠르게
   저장하면 공간을 몇 배 더 씁니다. 한 번도 정리하지 않은 크기도 결과 원본에 있습니다.
 - **시계.** 시계가 크게 앞선 서버가 한 번 저장하면 `max-age`가 그 뒤 버전을 늦게 지웁니다. `keep-last`를 함께 쓰세요.

@@ -23,7 +23,7 @@ public class Quickstart {
             String bundle = "guide-" + UUID.randomUUID();
             // naite:start
             long v1 = naite.save(bundle, 0, Map.of("guide.md", "Hello\n", "faq.md", "Q&A\n"));
-            long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n"), Commit.by("ada"));
+            long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n", "faq.md", "Q&A\n"), Commit.by("ada"));
 
             BundleDiff diff = naite.diff(bundle, v1, v2);
             System.out.println(diff.toUnifiedDiff());
