@@ -1,0 +1,1255 @@
+{
+  "suite" : "snapshot",
+  "quick" : false,
+  "measuredAt" : "2026-12-26T18:37:45.620367",
+  "environment" : {
+    "commit" : "064eabc",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 1,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "naite" : 2.752512E7,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 7.19077376E8,
+    "ratio" : 0.038278384105356694,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 1,
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "naite" : 2.2249472E7,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 7.22599936E8,
+    "ratio" : 0.030790857972066026,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 1,
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "naite" : 1.1288576E7,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 3.06159616E8,
+    "ratio" : 0.036871538276295725,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 1,
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "naite" : 6127616.0,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 1.80477952E8,
+    "ratio" : 0.033952158322363944,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 1,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "naite" : 3850240.0,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 9.0628096E7,
+    "ratio" : 0.04248395552743379,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 2,
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "naite" : 2596864.0,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 1.806336E7,
+    "ratio" : 0.1437641723356009,
+    "atLeast" : false,
+    "limit" : 0.2,
+    "passed" : true
+  }, {
+    "criterion" : 2,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "naite" : 1433600.0,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 7692288.0,
+    "ratio" : 0.18636847710330137,
+    "atLeast" : false,
+    "limit" : 0.2,
+    "passed" : true
+  }, {
+    "criterion" : 1,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "naite" : 1.7702912E7,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 3.801088E8,
+    "ratio" : 0.04657327586206896,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 1,
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "naite" : 1.2353536E7,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 2.7447296E8,
+    "ratio" : 0.04500820773018952,
+    "atLeast" : false,
+    "limit" : 0.05,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "naite" : 1001.471,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 859.135,
+    "ratio" : 1.165673613576446,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "naite" : 1264.639,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 807.935,
+    "ratio" : 1.5652731964823903,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p99",
+    "naite" : 1022.975,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 763.903,
+    "ratio" : 1.3391425351124422,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p99",
+    "naite" : 1480.703,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 723.455,
+    "ratio" : 2.046710576331631,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p99",
+    "naite" : 443.135,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 378.879,
+    "ratio" : 1.1695950422166443,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p99",
+    "naite" : 487.935,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 382.207,
+    "ratio" : 1.2766249702386403,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p99",
+    "naite" : 266.495,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 215.935,
+    "ratio" : 1.2341445342348392,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p99",
+    "naite" : 469.503,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 221.183,
+    "ratio" : 2.1226902610055927,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "naite" : 183.039,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 153.087,
+    "ratio" : 1.19565345195869,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "naite" : 249.599,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 146.175,
+    "ratio" : 1.7075354882845901,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p99",
+    "naite" : 105.087,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 84.671,
+    "ratio" : 1.2411215174026526,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "naite" : 72.959,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 60.863,
+    "ratio" : 1.1987414356834203,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "naite" : 573.439,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 615.423,
+    "ratio" : 0.9317802552065815,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "naite" : 1270.783,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 754.175,
+    "ratio" : 1.684997513839626,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 3,
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "naite" : 334.079,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 401.663,
+    "ratio" : 0.8317395428505986,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 4,
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "naite" : 646.143,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 391.423,
+    "ratio" : 1.6507537881013636,
+    "atLeast" : false,
+    "limit" : 3.0,
+    "passed" : true
+  }, {
+    "criterion" : 5,
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p99",
+    "naite" : 3928.063,
+    "opponent" : "100 versions",
+    "opponentValue" : 4014.079,
+    "ratio" : 0.9785714232330753,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 5,
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p99",
+    "naite" : 1399.807,
+    "opponent" : "100 versions",
+    "opponentValue" : 1486.847,
+    "ratio" : 0.9414600157245501,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 2.2249472E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 6.1964288E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 7.19077376E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 1.120141312E9,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 2.09559552E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 2.752512E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1.1288576E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 2.0250624E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 3.06159616E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 4.5719552E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 6127616.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 1.14221056E9,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 3.526656E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 2.66911744E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 7.22599936E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 1.80477952E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 3850240.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 1.0100736E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 4505600.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 5.0200576E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 6823936.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 1.28892928E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 9.0628096E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 3.4955264E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 2.424832E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 1.806336E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1433600.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 1.1239424E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 7692288.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 2596864.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 4464640.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 8396800.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 3.801088E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 5.67631872E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1.2353536E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 2.77741568E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "snapshot-text",
+    "value" : 4.0439808E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "snapshot-zstd",
+    "value" : 2.7447296E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1.7702912E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 3.82885888E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 905.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 1001.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 1986.559,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 2138.111,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 747.007,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 859.135,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 1034.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 1264.639,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 1714.175,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 2063.359,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 662.527,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 807.935,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 911.359,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 1022.975,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 930.815,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 1022.975,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 641.535,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 763.903,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 1103.871,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 1480.703,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 893.951,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 1018.879,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 610.815,
+    "unit" : "us"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 723.455,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 393.727,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 443.135,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 668.159,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 727.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 331.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 378.879,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 392.703,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 487.935,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 662.527,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 758.783,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 337.151,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 382.207,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 231.167,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 266.495,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 302.847,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 342.783,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 187.263,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 215.935,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 350.207,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 469.503,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 231.807,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 335.615,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 173.311,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 221.183,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 151.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 183.039,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 208.639,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 243.455,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 121.599,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 153.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 206.335,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 249.599,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 149.887,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 232.703,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 102.079,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 146.175,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 87.231,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 105.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 102.655,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 118.463,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 62.879,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 84.671,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 200.959,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 319.999,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 67.391,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 115.775,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 51.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 80.127,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 50.303,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 72.959,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 47.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 71.935,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 41.887,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 60.863,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 99.455,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 162.047,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 42.239,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 63.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 38.463,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 57.183,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 471.039,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 573.439,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 1113.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 1192.959,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 506.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 615.423,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 798.719,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 1270.783,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 1025.535,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 1170.431,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 472.831,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 754.175,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 303.359,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 334.079,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-text",
+    "value" : 505.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-text",
+    "value" : 550.399,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "snapshot-zstd",
+    "value" : 366.335,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "snapshot-zstd",
+    "value" : 401.663,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 445.695,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 646.143,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-text",
+    "value" : 415.743,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-text",
+    "value" : 521.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "snapshot-zstd",
+    "value" : 318.207,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "snapshot-zstd",
+    "value" : 391.423,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p50",
+    "contender" : "100 versions",
+    "value" : 3051.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p99",
+    "contender" : "100 versions",
+    "value" : 4014.079,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p50",
+    "contender" : "1000 versions",
+    "value" : 1582.079,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p99",
+    "contender" : "1000 versions",
+    "value" : 3928.063,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p50",
+    "contender" : "100 versions",
+    "value" : 1269.759,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p99",
+    "contender" : "100 versions",
+    "value" : 1486.847,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p50",
+    "contender" : "1000 versions",
+    "value" : 1154.047,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p99",
+    "contender" : "1000 versions",
+    "value" : 1399.807,
+    "unit" : "us"
+  } ]
+}
