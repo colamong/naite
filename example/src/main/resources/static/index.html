@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handbook</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#ffffff, #16181d);
+    --side: light-dark(#f4f6f8, #1c1f26);
+    --line: light-dark(#dde2e8, #2e333d);
+    --text: light-dark(#1b2330, #e4e8ef);
+    --quiet: light-dark(#5b6675, #9aa5b5);
+    --accent: light-dark(#1f4fd8, #8fb0ff);
+    --on-accent: light-dark(#ffffff, #10131a);
+    --added: light-dark(#e2f5e6, #17351f);
+    --removed: light-dark(#fde8e8, #40201f);
+    --chosen: light-dark(#e3eafc, #262f47);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--text); background: var(--page); }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); cursor: pointer; }
+  button:hover:enabled { border-color: var(--quiet); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .app { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
+  aside { background: var(--side); border-right: 1px solid var(--line); padding: 20px 12px; }
+  h1 { font-size: 18px; margin: 0 8px 16px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 8px 8px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  .version { display: grid; grid-template-columns: 32px 1fr; width: 100%; padding: 10px 8px; border: 0; background: none; text-align: left; }
+  .version:hover { background: var(--line); }
+  .version[aria-current=true] { background: var(--chosen); }
+  .version b { font-variant-numeric: tabular-nums; color: var(--quiet); font-weight: 600; }
+  .version span { overflow-wrap: anywhere; }
+  .version small { grid-column: 2; color: var(--quiet); }
+  main { padding: 20px 28px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+  header p { margin: 0; flex: 1 1 240px; }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { border-color: transparent; }
+  .tabs [aria-pressed=true] { border-color: var(--line); background: var(--side); font-weight: 600; }
+  .document { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 20px; overflow: hidden; }
+  .document h3 { margin: 0; padding: 8px 14px; font-size: 14px; background: var(--side); border-bottom: 1px solid var(--line); }
+  .rows { overflow-x: auto; font: 13px/1.7 ui-monospace, monospace; }
+  .rows div { padding: 0 14px; white-space: pre; min-width: max-content; }
+  .rows .add { background: var(--added); }
+  .rows .del { background: var(--removed); }
+  .rows .hunk { color: var(--quiet); background: var(--side); }
+  textarea { display: block; width: 100%; min-height: 170px; padding: 12px 14px; border: 0; background: none; resize: vertical; font: 13px/1.7 ui-monospace, monospace; }
+  .save { display: flex; flex-wrap: wrap; gap: 12px; }
+  .save input { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); }
+  .save input[name=message] { flex: 1 1 220px; }
+  #notice { min-height: 24px; margin: 0 0 8px; }
+  #notice.error { color: light-dark(#b3261e, #ffb4ab); }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>Team handbook</h1>
+    <h2 id="versions-title">Versions</h2>
+    <ol id="versions" aria-labelledby="versions-title"></ol>
+  </aside>
+  <main>
+    <header>
+      <div class="tabs">
+        <button id="show-changes" aria-pressed="true">Changes</button>
+        <button id="show-editor" aria-pressed="false">Edit</button>
+      </div>
+      <p id="heading"></p>
+      <button id="restore">Restore this version</button>
+    </header>
+    <p id="notice" role="status"></p>
+    <section id="changes"></section>
+    <form id="editor" hidden>
+      <div id="documents"></div>
+      <div class="save">
+        <input name="author" value="Ada" aria-label="Your name" required>
+        <input name="message" placeholder="What did you change?" aria-label="What did you change?">
+        <button class="primary">Save</button>
+      </div>
+    </form>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let latest;       // what the editor is based on
+let versions = [];
+let chosen;
+
+async function api(path, method = 'GET', body) {
+  const response = await fetch('/api/' + path, {
+    method,
+    headers: body ? {'Content-Type': 'application/json'} : {},
+    body: body && JSON.stringify(body),
+  });
+  const json = await response.json();
+  if (!response.ok) throw new Error(json.error ?? 'Something went wrong.');
+  return json;
+}
+
+function element(tag, properties = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+function notice(text, error = false) {
+  $('notice').textContent = text;
+  $('notice').className = error ? 'error' : '';
+}
+
+/** Runs an action and shows its error, if any, where the user is looking. */
+const action = work => async event => {
+  event?.preventDefault();
+  notice('');
+  try { await work(event); } catch (e) { notice(e.message, true); }
+};
+
+async function reload() {
+  [latest, versions] = await Promise.all([api('handbook'), api('versions')]);
+  $('documents').replaceChildren(...Object.keys(latest.documents).sort().map(name =>
+    element('div', {className: 'document'},
+      element('h3', {}, name),
+      element('textarea', {name, value: latest.documents[name], ariaLabel: name, spellcheck: false}))));
+  await choose(latest.version);
+}
+
+async function choose(version) {
+  chosen = version;
+  $('versions').replaceChildren(...versions.map(v => {
+    const button = element('button', {className: 'version', onclick: action(() => { show('changes'); return choose(v.version); })},
+      element('b', {}, String(v.version)),
+      element('span', {}, v.message ?? 'No message'),
+      element('small', {}, `${v.author ?? 'Unknown'}, ${new Date(v.createdAt).toLocaleString('en', {dateStyle: 'medium', timeStyle: 'short'})}`));
+    button.setAttribute('aria-current', v.version === chosen);
+    return element('li', {}, button);
+  }));
+  $('restore').disabled = chosen === latest.version;
+  const previous = versions.find(v => v.version < chosen);
+  if (!previous) {
+    $('heading').textContent = `Version ${chosen} is the first one.`;
+    $('changes').replaceChildren();
+    return;
+  }
+  const diff = await api(`diff?before=${previous.version}&after=${chosen}`);
+  const count = diff.documents.length;
+  $('heading').textContent = count === 0
+    ? `Version ${chosen} changed nothing.`
+    : `Version ${chosen} changed ${count} document${count === 1 ? '' : 's'}.`;
+  $('changes').replaceChildren(...files(diff.unified));
+}
+
+/** Turns a unified diff into one block per document. */
+function files(unified) {
+  const blocks = [];
+  let rows;
+  let inHunk = false;
+  for (const line of unified.split('\n')) {
+    if (line.startsWith('diff --git ')) {
+      inHunk = false;
+      rows = element('div', {className: 'rows'});
+      blocks.push(element('div', {className: 'document'}, element('h3', {}, line.replace(/^.* b\//, '')), rows));
+    } else if (line.startsWith('@@')) {
+      inHunk = true;
+      rows.append(element('div', {className: 'hunk'}, line));
+    } else if (inHunk && line !== '') {
+      const type = {'+': 'add', '-': 'del'}[line[0]] ?? '';
+      rows.append(element('div', {className: type}, line));
+    }
+  }
+  return blocks;
+}
+
+function show(tab) {
+  $('changes').hidden = tab !== 'changes';
+  $('editor').hidden = tab !== 'editor';
+  $('show-changes').setAttribute('aria-pressed', tab === 'changes');
+  $('show-editor').setAttribute('aria-pressed', tab === 'editor');
+  $('restore').hidden = tab === 'editor';
+  $('heading').hidden = tab === 'editor';
+}
+
+$('show-changes').onclick = () => show('changes');
+$('show-editor').onclick = () => show('editor');
+$('restore').onclick = action(async () => {
+  const from = chosen;
+  const saved = await api('restore', 'POST', {version: from, basedOn: latest.version, author: 'Ada'});
+  await reload();
+  notice(`Version ${from} is back as version ${saved.version}.`);
+});
+$('editor').onsubmit = action(async event => {
+  const form = event.target;
+  const documents = Object.fromEntries([...form.querySelectorAll('textarea')].map(area => [area.name, area.value]));
+  const saved = await api('handbook', 'PUT', {
+    basedOn: latest.version, documents, author: form.author.value, message: form.message.value || 'Edit',
+  });
+  form.message.value = '';
+  await reload();
+  show('changes');
+  notice(`Saved version ${saved.version}.`);
+});
+action(reload)();
+</script>
+</body>
+</html>

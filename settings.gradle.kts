@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 include("naite")
 include("naite-spring-boot-starter")
 include("bench")
+include("example")
