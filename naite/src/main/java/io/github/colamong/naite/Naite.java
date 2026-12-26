@@ -9,8 +9,10 @@ import io.github.colamong.naite.jdbc.PostgresSchema;
 import io.github.colamong.naite.jdbc.PostgresStorage;
 import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.BundleStorage;
+import io.github.colamong.naite.spi.StoredVersion;
 import java.sql.Connection;
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -110,10 +112,7 @@ public final class Naite {
      * @throws VersionNotFoundException if it does not exist or was removed by retention
      */
     public Snapshot read(String bundle, long version) {
-        Limits.bundleName(bundle);
-        return storage.load(bundle, OptionalLong.of(version))
-                .map(VersionRestorer::restore)
-                .orElseThrow(() -> new VersionNotFoundException(bundle, version));
+        return VersionRestorer.restore(load(bundle, version));
     }
 
     /** Lists all versions, newest first. */
@@ -136,7 +135,19 @@ public final class Naite {
      * @throws VersionNotFoundException if one of them does not exist or was removed by retention
      */
     public BundleDiff diff(String bundle, long before, long after) {
-        return Differ.diff(before, read(bundle, before).documents(), after, read(bundle, after).documents());
+        long older = Math.min(before, after);
+        long newer = Math.max(before, after);
+        Map<Long, Snapshot> snapshots = new HashMap<>(VersionRestorer.restore(load(bundle, older), newer));
+        // Reading the older version starts at the nearest keyframe, which may lie before the newer one.
+        snapshots.computeIfAbsent(newer, version -> read(bundle, version));
+        return Differ.diff(
+                before, snapshots.get(before).documents(), after, snapshots.get(after).documents());
+    }
+
+    private StoredVersion load(String bundle, long version) {
+        Limits.bundleName(bundle);
+        return storage.load(bundle, OptionalLong.of(version))
+                .orElseThrow(() -> new VersionNotFoundException(bundle, version));
     }
 
     /** Same as {@link #restore(String, long, long, Commit)} without an author or a message. */

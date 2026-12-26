@@ -11,9 +11,11 @@ import io.github.colamong.naite.spi.StoredVersion;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.LongPredicate;
 
 /** Walks back from the latest version or a keyframe to the requested version. */
 public final class VersionRestorer {
@@ -36,8 +38,13 @@ public final class VersionRestorer {
         }
     }
 
+    private record Finished(byte[] hash, String text) {}
+
     /** Documents by id. */
     private final Map<Integer, Doc> docs = new TreeMap<>();
+
+    /** Two versions share the documents that did not change between them. */
+    private final Map<Doc, Finished> finished = new IdentityHashMap<>();
 
     private final DocCodec codec;
 
@@ -45,26 +52,43 @@ public final class VersionRestorer {
         this.codec = codec;
     }
 
+    /** Rebuilds the requested version. */
     public static Snapshot restore(StoredVersion stored) {
+        long requested = requested(stored);
+        return restore(stored, requested).get(requested);
+    }
+
+    /** Rebuilds the requested version, and also {@code other} if the rows pass it on the way. */
+    public static Map<Long, Snapshot> restore(StoredVersion stored, long other) {
         try (DocCodec codec = new DocCodec()) {
-            return new VersionRestorer(codec).walk(stored);
+            return new VersionRestorer(codec).walk(stored, version -> version == other || version == requested(stored));
         }
     }
 
-    private Snapshot walk(StoredVersion stored) {
+    private static long requested(StoredVersion stored) {
+        return stored.rows().isEmpty()
+                ? stored.head().version()
+                : stored.rows().getLast().version();
+    }
+
+    private Map<Long, Snapshot> walk(StoredVersion stored, LongPredicate wanted) {
+        Map<Long, Snapshot> found = new HashMap<>();
         for (HeadContent content : stored.headDocs()) {
             HeadDoc doc = content.doc();
             docs.put(doc.id(), new Compressed(doc.key(), doc.size(), content.content()));
         }
+        Head head = stored.head();
+        boolean startsAtHead = stored.rows().isEmpty() || !stored.rows().getFirst().keyframe();
+        if (startsAtHead && wanted.test(head.version())) {
+            found.put(head.version(), snapshot(head.version(), head.createdAt(), head.commit(), head.stateHash()));
+        }
         for (HistoryRow row : stored.rows()) {
             stepBack(row);
+            if (wanted.test(row.version())) {
+                found.put(row.version(), snapshot(row.version(), row.createdAt(), row.commit(), row.stateHash()));
+            }
         }
-        if (stored.rows().isEmpty()) {
-            Head head = stored.head();
-            return snapshot(head.version(), head.createdAt(), head.commit(), head.stateHash());
-        }
-        HistoryRow row = stored.rows().getLast();
-        return snapshot(row.version(), row.createdAt(), row.commit(), row.stateHash());
+        return found;
     }
 
     private void stepBack(HistoryRow row) {
@@ -105,20 +129,25 @@ public final class VersionRestorer {
         // One buffer for all documents. Finishing them one by one keeps each in the processor's cache.
         byte[] buffer = new byte[largestCompressed()];
         for (Doc doc : docs.values()) {
-            byte[] raw = switch (doc) {
-                case Compressed compressed -> {
-                    codec.expandFull(compressed.frame(), buffer, compressed.size());
-                    yield buffer;
-                }
-                case Expanded expanded -> expanded.raw();
-            };
-            hashes.put(doc.key(), Hashes.document(raw, doc.size()));
-            documents.put(doc.key(), Utf8.decode(raw, doc.size()));
+            Finished document = finished.computeIfAbsent(doc, unfinished -> finish(unfinished, buffer));
+            hashes.put(doc.key(), document.hash());
+            documents.put(doc.key(), document.text());
         }
         if (!Arrays.equals(stateHash, Hashes.state(hashes))) {
             throw new CorruptedVersionException("version " + version + " does not match its hash");
         }
         return new Snapshot(version, createdAt, commit.author(), commit.message(), documents);
+    }
+
+    private Finished finish(Doc doc, byte[] buffer) {
+        byte[] raw = switch (doc) {
+            case Compressed compressed -> {
+                codec.expandFull(compressed.frame(), buffer, compressed.size());
+                yield buffer;
+            }
+            case Expanded expanded -> expanded.raw();
+        };
+        return new Finished(Hashes.document(raw, doc.size()), Utf8.decode(raw, doc.size()));
     }
 
     private int largestCompressed() {

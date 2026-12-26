@@ -3,6 +3,7 @@ package io.github.colamong.naite;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import io.github.colamong.naite.internal.Differ;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -53,6 +54,7 @@ public final class HistoryModel {
                 .containsExactlyElementsOf(kept.descendingKeySet());
         for (long version : kept.keySet()) {
             checkVersion(version);
+            checkDiff(version, randomKeptVersion());
         }
         assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(kept.lastEntry().getValue());
         if (kept.firstKey() > 1) {
@@ -63,6 +65,12 @@ public final class HistoryModel {
 
     private void checkVersion(long version) {
         assertThat(naite.read(bundle, version).documents()).as("version %d", version).isEqualTo(kept.get(version));
+    }
+
+    private void checkDiff(long before, long after) {
+        assertThat(naite.diff(bundle, before, after))
+                .as("diff of %d and %d", before, after)
+                .isEqualTo(Differ.diff(before, kept.get(before), after, kept.get(after)));
     }
 
     private void save() {

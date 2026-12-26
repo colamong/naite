@@ -3,6 +3,7 @@ package io.github.colamong.naite.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import com.github.luben.zstd.Zstd;
 import io.github.colamong.naite.CorruptedVersionException;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -41,6 +42,13 @@ class DocCodecTest {
         for (byte[] raw : new byte[][] {{}, {0}, prose(5000)}) {
             assertThat(codec.expandFull(codec.full(raw), raw.length)).isEqualTo(raw);
         }
+    }
+
+    /** Fast compression is only for documents so small that little is lost. */
+    @Test
+    void compressesOrdinaryDocumentsWell() {
+        byte[] ordinary = prose(5000);
+        assertThat(codec.full(ordinary)).hasSizeLessThanOrEqualTo(Zstd.compress(ordinary, 3).length);
     }
 
     @Test

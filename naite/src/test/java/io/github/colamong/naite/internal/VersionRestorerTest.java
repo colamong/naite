@@ -1,6 +1,7 @@
 package io.github.colamong.naite.internal;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.github.colamong.naite.Commit;
@@ -50,6 +51,21 @@ class VersionRestorerTest {
             assertCorrupted(new StoredVersion(
                     head("latest"), List.of(new HeadContent(doc, right.content())), List.of()));
         }
+    }
+
+    @Test
+    void checksBothVersionsOfAComparison() {
+        byte[] nothingChanged = UndoPayload.encode(List.of());
+        StoredVersion wrongNewer = new StoredVersion(
+                head("other"), List.of(content()), List.of(row(stateHash("latest"), nothingChanged)));
+        StoredVersion wrongOlder = new StoredVersion(
+                head("latest"), List.of(content()), List.of(row(stateHash("other"), nothingChanged)));
+
+        assertThat(VersionRestorer.restore(wrongNewer, 1)).containsOnlyKeys(1L);
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> VersionRestorer.restore(wrongNewer, 2));
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> VersionRestorer.restore(wrongOlder, 2));
     }
 
     private static void assertCorrupted(StoredVersion stored) {

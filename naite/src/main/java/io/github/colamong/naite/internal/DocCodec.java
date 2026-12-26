@@ -22,7 +22,7 @@ public final class DocCodec implements AutoCloseable {
      */
     private static final int SMALL_DOCUMENT_LEVEL = -1;
 
-    private static final int SMALL_DOCUMENT_BYTES = 16 * 1024;
+    private static final int SMALL_DOCUMENT_BYTES = 4 * 1024;
 
     private static final int MIN_WINDOW_LOG = 10;
     private static final int MAX_WINDOW_LOG = 27;
