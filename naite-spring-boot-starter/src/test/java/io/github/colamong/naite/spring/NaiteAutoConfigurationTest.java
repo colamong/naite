@@ -92,6 +92,12 @@ class NaiteAutoConfigurationTest {
                     }
                     assertThat(naite.versions(bundle)).extracting("version").containsExactly(4L, 3L);
                 });
+        runner.withPropertyValues("naite.retention.max-age=90d").run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            naite.save(bundle + "-age", 0, Map.of("a", "1"));
+            naite.save(bundle + "-age", 1, Map.of("a", "2"));
+            assertThat(naite.versions(bundle + "-age")).hasSize(2);
+        });
         runner.withPropertyValues("naite.retention.keep-last=0")
                 .run(context -> assertThat(context).hasFailed());
     }

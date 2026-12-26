@@ -2,7 +2,6 @@ package io.github.colamong.naite.spring;
 
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Retention;
-import java.util.OptionalInt;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -25,12 +24,16 @@ public class NaiteAutoConfiguration {
             Naite.createSchema(dataSource);
         }
         Naite.Builder builder = Naite.using(new SpringConnectionStorage(dataSource));
-        NaiteProperties.Retention limits = properties.retention();
-        if (limits.keepLast() != null || limits.maxAge() != null) {
-            builder.retention(new Retention(
-                    limits.keepLast() == null ? OptionalInt.empty() : OptionalInt.of(limits.keepLast()),
-                    Optional.ofNullable(limits.maxAge())));
-        }
+        retention(properties.retention()).ifPresent(builder::retention);
         return builder.build();
+    }
+
+    private static Optional<Retention> retention(NaiteProperties.Retention limits) {
+        Optional<Retention> count = Optional.ofNullable(limits.keepLast()).map(Retention::keepLast);
+        if (limits.maxAge() == null) {
+            return count;
+        }
+        return Optional.of(count.map(retention -> retention.andMaxAge(limits.maxAge()))
+                .orElseGet(() -> Retention.maxAge(limits.maxAge())));
     }
 }

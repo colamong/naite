@@ -7,44 +7,34 @@ import java.util.OptionalInt;
 /**
  * Which versions to keep. A version is removed when it breaks any of the given limits.
  * The latest version is always kept.
+ *
+ * <p>An interface, because Java then refuses {@code keepLast(100).maxAge(age)}, which would drop the count.
  */
-public record Retention(OptionalInt count, Optional<Duration> age) {
-
-    public Retention {
-        if (count == null || age == null || (count.isEmpty() && age.isEmpty())) {
-            throw new IllegalArgumentException("retention needs a count, an age, or both");
-        }
-        if (count.isPresent() && count.getAsInt() < 1) {
-            throw new IllegalArgumentException("retention count must be at least 1");
-        }
-        if (age.isPresent() && !age.get().isPositive()) {
-            throw new IllegalArgumentException("retention age must be positive");
-        }
-    }
+public sealed interface Retention permits RetentionLimits {
 
     /** Keeps the newest {@code count} versions, counting the latest one. */
-    public static Retention keepLast(int count) {
-        return new Retention(OptionalInt.of(count), Optional.empty());
+    static Retention keepLast(int count) {
+        return new RetentionLimits(OptionalInt.of(count), Optional.empty());
     }
 
     /** Keeps versions saved within {@code age}. */
-    public static Retention maxAge(Duration age) {
-        return new Retention(OptionalInt.empty(), Optional.ofNullable(age));
+    static Retention maxAge(Duration age) {
+        return new RetentionLimits(OptionalInt.empty(), Optional.ofNullable(age));
     }
 
-    /**
-     * Returns a copy that also removes all but the newest {@code count} versions. {@link #keepLast} is static and
-     * would start over without the age.
-     */
-    public Retention andKeepLast(int count) {
-        return new Retention(OptionalInt.of(count), age);
+    /** How many of the newest versions to keep, if that is limited. */
+    OptionalInt count();
+
+    /** How long to keep versions, if that is limited. */
+    Optional<Duration> age();
+
+    /** Returns a copy that also removes all but the newest {@code count} versions. */
+    default Retention andKeepLast(int count) {
+        return new RetentionLimits(OptionalInt.of(count), age());
     }
 
-    /**
-     * Returns a copy that also removes versions older than {@code age}, even if the count would keep them.
-     * {@link #maxAge} is static and would start over without the count.
-     */
-    public Retention andMaxAge(Duration age) {
-        return new Retention(count, Optional.ofNullable(age));
+    /** Returns a copy that also removes versions older than {@code age}, even if the count would keep them. */
+    default Retention andMaxAge(Duration age) {
+        return new RetentionLimits(count(), maxAge(age).age());
     }
 }
