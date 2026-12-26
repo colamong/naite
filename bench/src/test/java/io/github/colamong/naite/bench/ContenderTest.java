@@ -19,7 +19,11 @@ class ContenderTest {
                 new NaiteContender(new Database("bench_test_state", 1), NaiteContender.Input.WHOLE_STATE),
                 new NaiteContender(new Database("bench_test_changes", 1), NaiteContender.Input.CHANGES),
                 new SnapshotContender(new Database("bench_test_text", 1), SnapshotContender.Format.TEXT),
-                new SnapshotContender(new Database("bench_test_zstd", 1), SnapshotContender.Format.ZSTD));
+                new SnapshotContender(new Database("bench_test_zstd", 1), SnapshotContender.Format.ZSTD),
+                new JaversContender(new Database("bench_test_javers1", 1), JaversContender.Lookup.BY_DOCUMENT),
+                new JaversContender(new Database("bench_test_javers2", 1), JaversContender.Lookup.BY_COMMIT_PROPERTY),
+                new EnversContender(new Database("bench_test_envers1", 1), EnversContender.Strategy.DEFAULT),
+                new EnversContender(new Database("bench_test_envers2", 1), EnversContender.Strategy.VALIDITY));
     }
 
     @ParameterizedTest(autoCloseArguments = false)
@@ -47,6 +51,9 @@ class ContenderTest {
             assertThat(contender.sizeBytes()).isPositive();
             assertThatThrownBy(() -> contender.save("a", count - 1, first, Set.of())).isNotNull();
 
+            if (!contender.canPrune()) {
+                return;
+            }
             contender.prune("a", 10);
             assertThat(contender.list("a")).isEqualTo(10);
             assertThat(contender.list("b")).isEqualTo(count);

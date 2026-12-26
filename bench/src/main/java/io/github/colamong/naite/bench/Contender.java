@@ -28,12 +28,25 @@ interface Contender extends AutoCloseable {
     /** Returns how many documents differ. */
     int diff(String bundle, long before, long after);
 
-    void prune(String bundle, int keepLast);
+    /** Whether there is a documented way to remove old versions. */
+    default boolean canPrune() {
+        return true;
+    }
+
+    default void prune(String bundle, int keepLast) {
+        throw new UnsupportedOperationException(name() + " cannot remove old versions");
+    }
 
     /** Vacuums the tables that autovacuum would vacuum by its default settings. */
     void vacuumIfDue();
 
+    /** All tables. */
     long sizeBytes();
+
+    /** Without tables that belong to the application rather than to the tool. */
+    default long historyBytes() {
+        return sizeBytes();
+    }
 
     @Override
     void close();

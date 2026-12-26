@@ -70,6 +70,20 @@ final class Report {
         judge(criterion, corpus, metric, "naite", best, true, limit);
     }
 
+    /** Judges the median of the ratios that were judged under this criterion so far. */
+    synchronized void judgeMedianAtMost(int criterion, String metric, double limit) {
+        List<Double> ratios = verdicts.stream()
+                .filter(verdict -> verdict.criterion() == criterion)
+                .map(Verdict::ratio)
+                .sorted()
+                .toList();
+        int middle = ratios.size() / 2;
+        double median = ratios.size() % 2 == 1 ? ratios.get(middle) : (ratios.get(middle - 1) + ratios.get(middle)) / 2;
+        verdicts.add(new Verdict(
+                criterion, "median of " + ratios.size() + " histories", metric, median, "best opponent", 1, median, false,
+                limit, median <= limit));
+    }
+
     synchronized void judge(
             int criterion, String corpus, String metric, String ours, String theirs, boolean atLeast, double limit) {
         double our = value(corpus, metric, ours);

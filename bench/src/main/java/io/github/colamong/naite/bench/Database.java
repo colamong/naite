@@ -24,7 +24,7 @@ final class Database implements AutoCloseable {
 
     private static final String SIZE = """
             SELECT sum(pg_total_relation_size(oid)) FROM pg_class
-             WHERE relnamespace = current_schema()::regnamespace AND relkind = 'r'""";
+             WHERE relnamespace = current_schema()::regnamespace AND relkind = 'r' AND relname <> '%s'""";
 
     private final String schema;
     private final HikariDataSource dataSource;
@@ -39,6 +39,10 @@ final class Database implements AutoCloseable {
         config.setMaximumPoolSize(connections);
         config.setMinimumIdle(connections);
         this.dataSource = new HikariDataSource(config);
+    }
+
+    String schema() {
+        return schema;
     }
 
     HikariDataSource dataSource() {
@@ -80,7 +84,11 @@ final class Database implements AutoCloseable {
     }
 
     long sizeBytes() {
-        return Long.parseLong(text(SIZE));
+        return sizeBytes("");
+    }
+
+    long sizeBytes(String withoutTable) {
+        return Long.parseLong(text(SIZE.formatted(withoutTable)));
     }
 
     void vacuumIfDue() {

@@ -12,6 +12,8 @@ dependencies {
     implementation(libs.jackson)
     implementation(libs.hdrhistogram)
     implementation(libs.hikari)
+    implementation(libs.javers)
+    implementation(libs.envers)
     runtimeOnly(libs.postgresql)
 
     testImplementation(platform(libs.junit.bom))

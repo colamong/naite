@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -13,6 +12,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 /** How many versions per second many clients save to different bundles. */
 final class WriteSuite {
@@ -53,15 +53,11 @@ final class WriteSuite {
     private double rate(Contender contender, Corpus corpus) {
         AtomicBoolean running = new AtomicBoolean(true);
         AtomicLong saves = new AtomicLong();
-        List<Set<String>> changedKeys = new ArrayList<>();
-        for (int i = 0; i < corpus.versions().size(); i++) {
-            changedKeys.add(corpus.changedKeys(i));
-        }
         try (ExecutorService clients = Executors.newFixedThreadPool(CLIENTS)) {
             List<Future<?>> futures = new ArrayList<>();
             for (int client = 0; client < CLIENTS; client++) {
                 String name = "client-" + client + "-";
-                futures.add(clients.submit(() -> save(contender, corpus, changedKeys, name, running, saves)));
+                futures.add(clients.submit(() -> save(contender, corpus, name, running, saves)));
             }
             Thread.sleep(duration.toMillis() / 10); // Warm up.
             long before = saves.get();
@@ -79,28 +75,15 @@ final class WriteSuite {
         }
     }
 
-    /** Replays the history forwards and backwards, so that every change is as large as a real one. */
     private static void save(
-            Contender contender,
-            Corpus corpus,
-            List<Set<String>> changedKeys,
-            String client,
-            AtomicBoolean running,
-            AtomicLong saves) {
-        int last = corpus.versions().size() - 1;
-        int position = 0;
-        int step = 1;
+            Contender contender, Corpus corpus, String client, AtomicBoolean running, AtomicLong saves) {
+        String[] bundles =
+                IntStream.range(0, BUNDLES_PER_CLIENT).mapToObj(i -> client + i).toArray(String[]::new);
+        Replay replay = new Replay(corpus);
         try {
-            for (long version = 0; running.get(); version++) {
-                Set<String> changed = version == 0 ? changedKeys.get(0) : changedKeys.get(Math.max(position, position - step));
-                for (int bundle = 0; bundle < BUNDLES_PER_CLIENT; bundle++) {
-                    contender.save(client + bundle, version, corpus.versions().get(position), changed);
-                    saves.incrementAndGet();
-                }
-                if (position + step > last || position + step < 0) {
-                    step = -step;
-                }
-                position += step;
+            while (running.get()) {
+                replay.save(contender, bundles);
+                saves.addAndGet(bundles.length);
             }
         } catch (RuntimeException e) {
             running.set(false);

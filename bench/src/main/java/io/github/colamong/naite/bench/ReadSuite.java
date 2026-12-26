@@ -13,6 +13,9 @@ final class ReadSuite {
 
     static final String LATEST = "read latest";
     static final String RANDOM = "read any version";
+    static final String LIST = "list versions";
+    static final String DIFF = "compare two versions";
+    static final String SAVE = "save";
 
     private static final int ROUNDS = 20;
     private static final int DIGITS = 3;
@@ -31,7 +34,7 @@ final class ReadSuite {
         Object run(Contender contender, Random random);
     }
 
-    void run(Corpus corpus, List<Function<Database, Contender>> factories) {
+    void run(Corpus corpus, List<Function<Database, Contender>> factories, List<String> metrics) {
         List<Contender> contenders = new ArrayList<>();
         try {
             for (Function<Database, Contender> factory : factories) {
@@ -41,7 +44,15 @@ final class ReadSuite {
             Map<String, Operation> operations = new LinkedHashMap<>();
             operations.put(LATEST, (contender, random) -> contender.latest(bundle(random)));
             operations.put(RANDOM, (contender, random) -> contender.read(bundle(random), 1 + random.nextInt(versions)));
-            operations.forEach((metric, operation) -> measure(corpus.name(), metric, contenders, operation));
+            operations.put(LIST, (contender, random) -> contender.list(bundle(random)));
+            operations.put(DIFF, (contender, random) -> {
+                int before = 1 + random.nextInt(versions - 1);
+                return contender.diff(bundle(random), before, before + 1 + random.nextInt(versions - before));
+            });
+            Map<Contender, Replay> replays = new LinkedHashMap<>();
+            contenders.forEach(contender -> replays.put(contender, new Replay(corpus)));
+            operations.put(SAVE, (contender, random) -> replays.get(contender).save(contender, "saved"));
+            metrics.forEach(metric -> measure(corpus.name(), metric, contenders, operations.get(metric)));
         } finally {
             contenders.forEach(Contender::close);
         }

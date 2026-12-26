@@ -12,6 +12,7 @@ import java.util.function.Function;
 final class SizeSuite {
 
     static final String METRIC = "size";
+    static final String WITH_APPLICATION_TABLES = "size with application tables";
     static final String NOT_VACUUMED = "size, never vacuumed";
 
     private static final int PARALLEL = 6;
@@ -31,7 +32,7 @@ final class SizeSuite {
                 for (Function<Database, Contender> contender : contenders) {
                     String schema = "bench_size_" + runs.size();
                     runs.add(pool.submit(() -> measure(corpus, contender, schema, true)));
-                    if (contender == contenders.getFirst()) { // naite; the snapshots leave no dead rows.
+                    if (contender == contenders.getFirst()) { // naite
                         runs.add(pool.submit(() -> measure(corpus, contender, schema + "_dead", false)));
                     }
                 }
@@ -58,7 +59,10 @@ final class SizeSuite {
                     contender.vacuumIfDue();
                 }
             }
-            report.add(corpus.name(), vacuum ? METRIC : NOT_VACUUMED, contender.name(), contender.sizeBytes(), "B");
+            report.add(corpus.name(), vacuum ? METRIC : NOT_VACUUMED, contender.name(), contender.historyBytes(), "B");
+            if (contender.historyBytes() != contender.sizeBytes()) {
+                report.add(corpus.name(), WITH_APPLICATION_TABLES, contender.name(), contender.sizeBytes(), "B");
+            }
         }
     }
 }

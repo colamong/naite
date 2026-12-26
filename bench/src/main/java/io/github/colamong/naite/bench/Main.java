@@ -1,11 +1,16 @@
 package io.github.colamong.naite.bench;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-/** {@code ./gradlew :bench:run --args="snapshot [size|read|growth|write] [--quick]"} */
+/** {@code ./gradlew :bench:run --args="snapshot [size|read|growth|write] [--quick]"}, or {@code versus [size|speed|retention]}. */
 final class Main {
 
     private static final Function<Database, Contender> NAITE =
@@ -16,29 +21,91 @@ final class Main {
             database -> new SnapshotContender(database, SnapshotContender.Format.ZSTD);
     private static final List<String> SNAPSHOTS = List.of("snapshot-text", "snapshot-zstd");
 
+    private static final Function<Database, Contender> NAITE_CHANGES =
+            database -> new NaiteContender(database, NaiteContender.Input.CHANGES);
+    private static final List<Function<Database, Contender>> TOOLS = List.of(
+            database -> new JaversContender(database, JaversContender.Lookup.BY_DOCUMENT),
+            database -> new JaversContender(database, JaversContender.Lookup.BY_COMMIT_PROPERTY),
+            database -> new EnversContender(database, EnversContender.Strategy.DEFAULT),
+            database -> new EnversContender(database, EnversContender.Strategy.VALIDITY));
+    private static final List<String> TOOL_NAMES =
+            List.of("javers-by-document", "javers-by-property", "envers-default", "envers-validity");
+
+    private static final Map<String, List<String>> PARTS = Map.of(
+            "snapshot", List.of("size", "read", "growth", "write"),
+            "versus", List.of("size", "speed", "retention"));
+    private static final String USAGE =
+            "usage: snapshot [size|read|growth|write] [--quick] or versus [size|speed|retention] [--quick]";
+
+    /** Hibernate reports its configuration at every start. Kept here because loggers are garbage collected. */
+    private static final Logger HIBERNATE = Logger.getLogger("org.hibernate");
+
     private Main() {}
 
     public static void main(String[] args) {
-        Set<String> options = Set.of(args);
-        boolean quick = options.contains("--quick");
-        if (!options.contains("snapshot")) {
-            throw new IllegalArgumentException("usage: snapshot [size|read|growth|write] [--quick]");
+        HIBERNATE.setLevel(Level.WARNING);
+        Set<String> options = new HashSet<>(List.of(args));
+        boolean quick = options.remove("--quick");
+        String suite = PARTS.keySet().stream()
+                .filter(options::remove)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(USAGE));
+        if (!PARTS.get(suite).containsAll(options)) {
+            throw new IllegalArgumentException(USAGE);
         }
-        boolean all = List.of("size", "read", "growth", "write").stream().noneMatch(options::contains);
+        Set<String> parts = options.isEmpty() ? Set.copyOf(PARTS.get(suite)) : options;
         Report report = new Report();
-        if (all || options.contains("size")) {
+        if (suite.equals("snapshot")) {
+            snapshot(report, parts, quick, options.isEmpty());
+        } else {
+            versus(report, parts, quick);
+        }
+        report.write(suite, quick);
+    }
+
+    private static void snapshot(Report report, Set<String> parts, boolean quick, boolean all) {
+        if (parts.contains("size")) {
             size(report, quick);
         }
-        if (all || options.contains("read")) {
+        if (parts.contains("read")) {
             read(report, quick);
         }
-        if ((all && !quick) || options.contains("growth")) {
+        if (parts.contains("growth") && !(quick && all)) {
             growth(report, quick);
         }
-        if (all || options.contains("write")) {
+        if (parts.contains("write")) {
             write(report, quick);
         }
-        report.write("snapshot", quick);
+    }
+
+    private static void versus(Report report, Set<String> parts, boolean quick) {
+        List<Function<Database, Contender>> contenders = new ArrayList<>(List.of(NAITE_CHANGES));
+        contenders.addAll(TOOLS);
+        if (parts.contains("size")) {
+            List<Corpus> corpora = Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
+            new SizeSuite(report, quick ? 5 : 50).run(corpora, contenders);
+            for (Corpus corpus : corpora) {
+                report.judgeAtMost(11, corpus.name(), SizeSuite.METRIC, TOOL_NAMES, 0.50);
+            }
+            report.judgeMedianAtMost(11, SizeSuite.METRIC, 0.25);
+        }
+        if (parts.contains("speed")) {
+            List<String> metrics =
+                    List.of(ReadSuite.LATEST, ReadSuite.RANDOM, ReadSuite.LIST, ReadSuite.DIFF, ReadSuite.SAVE);
+            for (Corpus corpus : Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 5, 8, 9))) {
+                new ReadSuite(report, 10, quick ? 1_000 : 10_000).run(corpus, contenders, metrics);
+                for (String metric : metrics) {
+                    report.judgeAtMost(12, corpus.name(), metric + " p99", TOOL_NAMES, 1);
+                }
+            }
+        }
+        if (parts.contains("retention")) {
+            Corpus corpus = Corpus.load(11);
+            new RetentionSuite(report, 100).run(corpus, contenders);
+            for (String metric : List.of(RetentionSuite.READABLE, RetentionSuite.COMPARABLE)) {
+                report.judge(13, corpus.name(), metric, "naite", RetentionSuite.EXPECTED, true, 1);
+            }
+        }
     }
 
     private static void size(Report report, boolean quick) {
@@ -55,7 +122,7 @@ final class Main {
 
     private static void read(Report report, boolean quick) {
         for (Corpus corpus : Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 2, 3, 4, 5, 7, 8, 9, 10))) {
-            new ReadSuite(report, 10, quick ? 1_000 : 10_000).run(corpus, List.of(NAITE, TEXT, ZSTD));
+            new ReadSuite(report, 10, quick ? 1_000 : 10_000).run(corpus, List.of(NAITE, TEXT, ZSTD), List.of(ReadSuite.LATEST, ReadSuite.RANDOM));
             report.judgeAtMost(3, corpus.name(), ReadSuite.LATEST + " p99", SNAPSHOTS, 1.5);
             if (corpus.versions().size() == 100) {
                 report.judgeAtMost(4, corpus.name(), ReadSuite.RANDOM + " p99", SNAPSHOTS, 3);
