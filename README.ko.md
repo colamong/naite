@@ -1,0 +1,189 @@
+# naite
+
+**내 PostgreSQL에 붙이는 텍스트 문서 버전 기록. 의존성 하나, 서버 없음.**
+
+[![ci](https://github.com/colamong/naite/actions/workflows/ci.yml/badge.svg)](https://github.com/colamong/naite/actions/workflows/ci.yml)
+[English](README.md)
+
+위키, 프롬프트, 정책, 설정처럼 사람이 고치는 글을 Java 애플리케이션에 저장하다 보면 언젠가 이런 질문이 옵니다. 뭐가 바뀌었나요?
+예전 내용으로 되돌릴 수 있나요? naite는 문서 묶음의 버전을 저장하고, 목록을 보여 주고, 비교하고, 복원합니다. 필요 없어진 옛 버전도
+지웁니다.
+
+![버전 목록과 최신 버전의 변경 내용을 보여 주는 안내서 화면](docs/images/example.png)
+
+이 화면은 [예제 애플리케이션](example)입니다. naite를 쓰는 컨트롤러는 90줄입니다.
+`scripts/pg-start.sh && ./gradlew :example:run`으로 띄울 수 있습니다.
+
+## 시작하기
+
+Java 21과 PostgreSQL 16 이상이 필요합니다. Spring Boot 4.1이나 4.2에서는 이렇게 넣습니다.
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://colamong.github.io/naite/maven") // 아직 Maven Central에 없습니다
+}
+
+dependencies {
+    implementation("io.github.colamong:naite-spring-boot-starter:0.1.0")
+    runtimeOnly("org.postgresql:postgresql")
+}
+```
+
+<details>
+<summary>Maven</summary>
+
+```xml
+<repositories>
+  <repository>
+    <id>naite</id>
+    <url>https://colamong.github.io/naite/maven</url>
+  </repository>
+</repositories>
+
+<dependency>
+  <groupId>io.github.colamong</groupId>
+  <artifactId>naite-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+</details>
+
+`Naite`를 주입받아 씁니다. 표 세 개는 시작할 때 만들어집니다.
+
+```java
+long v1 = naite.save(bundle, 0, Map.of("guide.md", "Hello\n", "faq.md", "Q&A\n"));
+long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n"), Commit.by("ada"));
+
+BundleDiff diff = naite.diff(bundle, v1, v2);
+System.out.println(diff.toUnifiedDiff());
+
+long v3 = naite.restore(bundle, v1, v2); // v1 is back, as a new version
+System.out.println(naite.read(bundle, v3).documents());
+naite.versions(bundle).forEach(System.out::println);
+```
+
+**묶음**(bundle)은 버전 번호 하나를 함께 쓰는 문서들입니다. 저장할 때마다 어느 버전을 보고 고쳤는지 적습니다. 그사이 다른 사람이
+저장했다면 `VersionConflictException`이 나고 아무것도 쓰지 않습니다.
+
+바뀐 문서만 보내려면 `Changes`를 씁니다.
+
+```java
+naite.save(bundle, v3, Changes.builder().put("guide.md", "Hi\n").remove("faq.md").build());
+```
+
+### 설정
+
+| 이름 | 기본값 | |
+|---|---|---|
+| `naite.schema.create` | `true` | 시작할 때 없는 표를 만듭니다. Flyway나 Liquibase로 [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql)을 실행한다면 끄세요 |
+| `naite.retention.keep-last` | 없음 | 묶음마다 최근 버전을 이만큼 남깁니다 |
+| `naite.retention.max-age` | 없음 | 이보다 오래된 버전을 지웁니다. 예: `90d` |
+
+보관 정리는 저장할 때마다 같은 트랜잭션에서 합니다. 최신 버전은 항상 남습니다. 더는 저장하지 않는 묶음은
+`naite.prune(bundle, retention)`을 직접 부르세요.
+
+`@Transactional` 안에서는 그 트랜잭션에 참여합니다. 애플리케이션의 표와 새 버전이 함께 저장되거나 함께 취소됩니다.
+
+### Spring 없이
+
+```java
+Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.1.0
+Naite.createSchema(dataSource);
+naite.on(connection).save(bundle, v1, changes); // 호출한 쪽의 트랜잭션에 참여
+Naite fake = Naite.inMemory().build();          // 시험용
+```
+
+## 지금 쓰는 방법과 비교
+
+2026-12-26에 확인했습니다.
+
+| | naite | 표에 JSON 복사본 저장 | JaVers 7.14 | Hibernate Envers 7.4 |
+|---|---|---|---|---|
+| 용도 | 텍스트 문서 | 무엇이든 | 객체 그래프 | JPA 엔티티 |
+| 버전마다 저장하는 것 | 차이 | 전부 | 바뀐 객체 전체 | 바뀐 행 전체 |
+| 줄 단위 비교 | 있음 | 직접 구현 | 내장 기능 없음 | 없음 |
+| 옛 버전 정리 | 개수, 기간, 둘 다 | 직접 구현 | [지원하지 않음](https://github.com/javers/javers/discussions/1357) | 공개 API 없음 |
+| 깨진 행 감지 | 읽을 때마다 | 없음 | 없음 | 없음 |
+| DB | PostgreSQL | 무엇이든 | [여러 가지](https://javers.org/documentation/repository-configuration/) | 여러 가지 |
+| 상태 | 새 프로젝트, 0.x | | 성숙함 | [ORM 8.0부터 deprecated](https://github.com/hibernate/hibernate-orm/blob/main/documentation/src/main/asciidoc/userguide/chapters/envers/Envers.adoc). 핵심 모듈의 `@Audited`를 권함 |
+
+Liveblocks나 Tiptap 같은 호스팅 편집기도 버전을 보관하고 실시간 편집까지 해 줍니다. 보관 기간은 요금제마다 다르고 데이터는 그쪽에
+있습니다.
+
+### 이럴 때는 쓰지 마세요
+
+- 여러 명이 한 문서를 동시에 입력합니다. Liveblocks, Tiptap, Yjs가 맞습니다.
+- 객체를 감사하고 어느 필드가 바뀌었는지 조회합니다. JaVers가 맞습니다.
+- 이미지 같은 이진 파일이나 16MiB가 넘는 문서를 저장합니다.
+- DB가 PostgreSQL이 아닙니다.
+- 문서를 매번 통째로 새로 씁니다. 저장할 차이가 남지 않습니다.
+
+## 측정값
+
+오픈소스 프로젝트의 실제 문서 이력을 한 컴퓨터와 같은 PostgreSQL에서 쟀습니다. JaVers와 Envers에는 유리한 방식을 썼습니다. 문서
+하나를 엔티티 하나로 두고 바뀐 문서만 저장했습니다. [결과 원본](bench/results), [조건](docs/design.md), 코드가 모두 저장소에
+있습니다. `./gradlew :bench:run --args="versus"`로 다시 잴 수 있습니다.
+
+**크기**는 묶음 하나와 그 이력 전체입니다. 색인과 죽은 행을 포함합니다.
+
+| 이력 | 묶음 | 버전 | naite | 압축한 JSON 복사본 | JaVers | Envers |
+|---|---|---|---|---|---|---|
+| langchain4j tutorials | 541 KB | 100 | **527 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
+| Spring Batch reference | 505 KB | 100 | **408 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
+| OpenTelemetry instrumentation docs | 278 KB | 100 | **208 KB** | 5.8 MB | 439 KB | 422 KB |
+| … its contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
+| … Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
+| OpenTelemetry Java docs | 49 KB | 100 | **71 KB** | 1.7 MB | 171 KB | 162 KB |
+| langchain4j image models | 15 KB | 70 | **49 KB** | 353 KB | 500 KB | 438 KB |
+| langchain4j search engines | 6.5 KB | 52 | **28 KB** | 150 KB | 295 KB | 239 KB |
+| one changelog | 426 KB | 100 | **347 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
+| another changelog | 253 KB | 100 | **263 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
+
+JaVers와 Envers 중 작은 쪽의 3%~49%이고 중앙값은 12%입니다.
+
+**속도**는 99번째 백분위수(마이크로초)이고 `naite / JaVers와 Envers 중 빠른 쪽`으로 적었습니다. 작을수록 좋습니다. naite가 이긴
+칸은 굵게 표시했습니다.
+
+| 이력 | 저장 | 최신 읽기 | 아무 버전 읽기 | 목록 | 비교 |
+|---|---|---|---|---|---|
+| langchain4j tutorials, 541 KB | 2,988 / 2,507 | 1,018 / 889 | 1,329 / 1,062 | 76 / 74 | 2,505 / 1,859 |
+| OpenTelemetry Java docs, 49 KB | **436 / 554** | 211 / 185 | 260 / 240 | 74 / 72 | **332 / 479** |
+| langchain4j search engines, 6.5 KB | **347 / 436** | 73 / 50 | **157 / 184** | **63 / 63** | **242 / 473** |
+| one changelog, 426 KB | 3,723 / 3,285 | **517 / 584** | 1,345 / 671 | 80 / 72 | 2,359 / 1,456 |
+
+**20개 중 7개를 이겼습니다.** 최신 버전 읽기는 대부분 더 느립니다. 모든 문서의 압축을 풀고 해시를 확인하기 때문입니다. 큰 문서
+하나뿐인 묶음의 옛 버전이 가장 느립니다. 작은 차이를 여러 번 차례로 적용해야 합니다. 원래 목표는 20개를 모두 이기는 것이었습니다.
+
+**동시 저장**은 연결 16개와 묶음 64개로 압축한 JSON 복사본과 비교했습니다. W2
+
+시험에서는 무작위 버전 10만 개를 바이트 단위로 비교하고, 저장된 행을 1만 번 무작위로 망가뜨려 틀린 내용이 한 번도 나오지 않는지
+확인하고, 한 묶음에 32개가 동시에 저장하는 경쟁을 1만 번 되풀이합니다.
+
+**아직 확인하지 못한 것.** naite를 처음 보는 개발자 세 명이 이 문서만 보고 따라 하는 과정을 지켜보려 했지만 아직 하지 못했습니다.
+막히는 곳이 있으면 [이슈](https://github.com/colamong/naite/issues)로 알려 주세요.
+
+## 한계
+
+- **0.x입니다.** 마이너 버전에서 API가 바뀔 수 있습니다. 0.1.0이 저장한 내용은 이후 버전도 읽습니다.
+- **손상은 찾기만 하고 고치지 못합니다.** 최신 버전의 문서가 깨지면 가장 가까운 전체 복사본까지의 옛 버전도 읽을 수 없습니다. 백업은
+  따로 있어야 합니다.
+- **vacuum이 중요합니다.** 저장하면 최신 문서 행이 바뀌고 옛 행은 PostgreSQL이 나중에 정리합니다. autovacuum보다 훨씬 빠르게
+  저장하면 공간을 몇 배 더 씁니다. 한 번도 정리하지 않은 크기도 결과 원본에 있습니다.
+- **시계.** 시계가 크게 앞선 서버가 한 번 저장하면 `max-age`가 그 뒤 버전을 늦게 지웁니다. `keep-last`를 함께 쓰세요.
+- **네이티브 코드.** 압축에 [zstd-jni](https://github.com/luben/zstd-jni)를 쓰므로 이 라이브러리가 지원하는 환경이어야 합니다.
+- **이름은 남습니다.** 빈 묶음을 저장하고 버전 하나만 남기면 내용은 모두 지워지지만 묶음 이름은 남습니다. 묶음 이름에 개인정보를
+  넣지 마세요.
+- 문서는 16MiB, 묶음은 64MiB까지입니다. `SERIALIZABLE`에서는 저장과 정리를 할 수 없습니다.
+
+## 동작 방식
+
+최신 버전은 압축만 해서 그대로 둡니다. 저장하면 직전 버전은 새 버전에서 되돌아가는 방법을 적은 행 하나가 됩니다. 새 글을 사전으로 쓰는
+zstd 압축입니다. 그래서 최신 버전을 읽을 때는 차이를 적용하지 않고, 옛 버전을 지울 때는 다른 행을 다시 쓰지 않습니다. 가끔 전체
+복사본을 두어 읽을 때 거슬러 가는 거리를 제한합니다. 나이테도 가장 바깥이 최신이고 안쪽에 과거가 남습니다.
+
+## 기여
+
+[CONTRIBUTING.md](CONTRIBUTING.md)를 봐 주세요. 취약점은 [SECURITY.md](SECURITY.md)를 따라 주세요. 라이선스는
+[Apache-2.0](LICENSE)입니다.

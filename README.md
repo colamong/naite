@@ -1,0 +1,192 @@
+# naite
+
+**Version history for text documents, in your own PostgreSQL. One dependency, no server.**
+
+[![ci](https://github.com/colamong/naite/actions/workflows/ci.yml/badge.svg)](https://github.com/colamong/naite/actions/workflows/ci.yml)
+[한국어](README.ko.md)
+
+Wikis, prompts, policies, configuration: when your Java application stores text that people edit, sooner or later someone
+asks what changed, and how to get the old version back. naite saves, lists, compares and restores versions of a set of
+documents, and removes old ones when you no longer want them.
+
+![A handbook with a list of versions and the changes of the latest one](docs/images/example.png)
+
+The screen is the [example application](example), a 90-line controller on top of naite.
+Run it with `scripts/pg-start.sh && ./gradlew :example:run`.
+
+## Start
+
+naite needs Java 21 and PostgreSQL 16 or later. With Spring Boot 4.1 or 4.2:
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://colamong.github.io/naite/maven") // naite is not on Maven Central yet
+}
+
+dependencies {
+    implementation("io.github.colamong:naite-spring-boot-starter:0.1.0")
+    runtimeOnly("org.postgresql:postgresql")
+}
+```
+
+<details>
+<summary>Maven</summary>
+
+```xml
+<repositories>
+  <repository>
+    <id>naite</id>
+    <url>https://colamong.github.io/naite/maven</url>
+  </repository>
+</repositories>
+
+<dependency>
+  <groupId>io.github.colamong</groupId>
+  <artifactId>naite-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+</details>
+
+Inject `Naite`. The three tables are created at startup.
+
+```java
+long v1 = naite.save(bundle, 0, Map.of("guide.md", "Hello\n", "faq.md", "Q&A\n"));
+long v2 = naite.save(bundle, v1, Map.of("guide.md", "Hello, world\n"), Commit.by("ada"));
+
+BundleDiff diff = naite.diff(bundle, v1, v2);
+System.out.println(diff.toUnifiedDiff());
+
+long v3 = naite.restore(bundle, v1, v2); // v1 is back, as a new version
+System.out.println(naite.read(bundle, v3).documents());
+naite.versions(bundle).forEach(System.out::println);
+```
+
+A **bundle** is a named set of documents that share one version number. Every save names the version it is based on. If
+someone else saved in the meantime, you get a `VersionConflictException` and nothing is written.
+
+To send only what changed, use `Changes`:
+
+```java
+naite.save(bundle, v3, Changes.builder().put("guide.md", "Hi\n").remove("faq.md").build());
+```
+
+### Settings
+
+| Property | Default | |
+|---|---|---|
+| `naite.schema.create` | `true` | Creates missing tables at startup. Turn it off if Flyway or Liquibase runs [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql) |
+| `naite.retention.keep-last` | none | Keeps this many of the newest versions of a bundle |
+| `naite.retention.max-age` | none | Removes versions older than this, for example `90d` |
+
+Retention runs after each save, in the same transaction. The latest version always stays. For bundles that nobody saves
+any more, call `naite.prune(bundle, retention)`.
+
+Inside `@Transactional`, naite takes part in your transaction, so your own tables and the new version are saved together or
+not at all.
+
+### Without Spring
+
+```java
+Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.1.0
+Naite.createSchema(dataSource);
+naite.on(connection).save(bundle, v1, changes); // takes part in your transaction
+Naite fake = Naite.inMemory().build();          // for tests
+```
+
+## Compared with what you might use today
+
+Checked on 2026-12-26.
+
+| | naite | JSON copies in a table | JaVers 7.14 | Hibernate Envers 7.4 |
+|---|---|---|---|---|
+| Made for | text documents | anything | object graphs | JPA entities |
+| Stores for each version | the difference | everything | each changed object, whole | each changed row, whole |
+| Line-by-line comparison | yes | write it yourself | not built in | no |
+| Removing old versions | count, age or both | write it yourself | [not supported](https://github.com/javers/javers/discussions/1357) | no public API |
+| Detects damaged rows | yes, on every read | no | no | no |
+| Databases | PostgreSQL | any | [many](https://javers.org/documentation/repository-configuration/) | many |
+| Status | new, 0.x | | mature | [deprecated since ORM 8.0](https://github.com/hibernate/hibernate-orm/blob/main/documentation/src/main/asciidoc/userguide/chapters/envers/Envers.adoc) in favour of `@Audited` in the core |
+
+Hosted editors such as Liveblocks and Tiptap keep versions too, along with real-time editing. How long they keep them
+depends on the plan, and the data lives on their side.
+
+### Do not use naite when
+
+- several people type in the same document at the same time. Use Liveblocks, Tiptap or Yjs.
+- you audit objects and want to ask which field changed. Use JaVers.
+- you store images or other binary files, or documents over 16 MiB.
+- your database is not PostgreSQL.
+- your documents are rewritten completely each time. There is no difference left to store.
+
+## Numbers
+
+Histories of real documentation from open source projects, on one machine, with the same PostgreSQL for everyone. JaVers and
+Envers got the setup that favours them: one entity for each document, and only changed documents saved. The
+[raw results](bench/results), the [setup](docs/design.md) (Korean) and all code are here;
+`./gradlew :bench:run --args="versus"` runs it again.
+
+**Size** of one bundle with its whole history, indexes and dead rows included:
+
+| History | Bundle | Versions | naite | JSON copies, compressed | JaVers | Envers |
+|---|---|---|---|---|---|---|
+| langchain4j tutorials | 541 KB | 100 | **527 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
+| Spring Batch reference | 505 KB | 100 | **408 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
+| OpenTelemetry instrumentation docs | 278 KB | 100 | **208 KB** | 5.8 MB | 439 KB | 422 KB |
+| … its contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
+| … Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
+| OpenTelemetry Java docs | 49 KB | 100 | **71 KB** | 1.7 MB | 171 KB | 162 KB |
+| langchain4j image models | 15 KB | 70 | **49 KB** | 353 KB | 500 KB | 438 KB |
+| langchain4j search engines | 6.5 KB | 52 | **28 KB** | 150 KB | 295 KB | 239 KB |
+| one changelog | 426 KB | 100 | **347 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
+| another changelog | 253 KB | 100 | **263 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
+
+naite takes 3% to 49% of the smaller of JaVers and Envers, 12% in the median.
+
+**Speed**, 99th percentile in microseconds, as `naite / faster of JaVers and Envers`. Lower is better, bold is a win for naite:
+
+| History | Save | Read latest | Read any | List | Compare |
+|---|---|---|---|---|---|
+| langchain4j tutorials, 541 KB | 2,988 / 2,507 | 1,018 / 889 | 1,329 / 1,062 | 76 / 74 | 2,505 / 1,859 |
+| OpenTelemetry Java docs, 49 KB | **436 / 554** | 211 / 185 | 260 / 240 | 74 / 72 | **332 / 479** |
+| langchain4j search engines, 6.5 KB | **347 / 436** | 73 / 50 | **157 / 184** | **63 / 63** | **242 / 473** |
+| one changelog, 426 KB | 3,723 / 3,285 | **517 / 584** | 1,345 / 671 | 80 / 72 | 2,359 / 1,456 |
+
+**naite wins 7 of 20.** It is slower at reading the latest version of most bundles, because it decompresses and checks
+the hash of every document. It is slowest for old versions of a single large document, where many small differences have to be
+applied one after another. We had set out to win all 20.
+
+**Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: W
+
+Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of random damage to stored rows without one wrong answer, and
+10,000 races of 32 writers for the same bundle.
+
+What we did not check: we planned to watch three developers who had never seen naite follow this page. That has not
+happened yet. If something here stopped you, [an issue](https://github.com/colamong/naite/issues) helps.
+
+## Limits
+
+- **0.x.** The API may change in minor versions. What 0.1.0 stored stays readable.
+- **Damage is found, not repaired.** If a document of the latest version is damaged, older versions up to the nearest full copy
+  cannot be read either. You still need backups.
+- **Vacuum matters.** A save replaces the latest documents, and PostgreSQL reclaims the old rows later. A bundle that is saved
+  much faster than autovacuum runs takes several times more space; the raw results include sizes without any vacuum.
+- **Clocks.** If a server with a clock far ahead saves once, `max-age` removes the versions after it late. Use `keep-last` too.
+- **Native code.** Compression uses [zstd-jni](https://github.com/luben/zstd-jni), which has to support your platform.
+- **Names stay.** Saving an empty bundle and pruning to one version removes all content, but the name of the bundle remains.
+  Keep personal data out of bundle names.
+- A document holds at most 16 MiB and a bundle 64 MiB. Saving and pruning do not work at `SERIALIZABLE`.
+
+## How it works
+
+The latest version is stored as it is, compressed. When you save, the previous version becomes one row that says how to go
+back from the new one, using zstd with the newer text as its dictionary. So reading the latest version applies no differences,
+and removing old versions deletes rows without rewriting any other. Now and then a row holds a full copy, which limits how far
+a read has to walk. *Naite* (나이테) is Korean for the rings of a tree: the newest is outside, and the past stays within.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for vulnerabilities. Licensed under
+[Apache-2.0](LICENSE).

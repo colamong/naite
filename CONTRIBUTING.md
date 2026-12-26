@@ -1,0 +1,25 @@
+# Contributing
+
+Bug reports with a failing test are the most useful thing you can send. Before a larger change, please open an issue:
+the storage format and the scope of 0.x are settled in [docs/design.md](docs/design.md) (Korean).
+
+## Build and test
+
+You need JDK 21 and PostgreSQL 16 or later.
+
+```bash
+export NAITE_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/naite NAITE_TEST_JDBC_USER=naite NAITE_TEST_JDBC_PASSWORD=naite
+./gradlew build                 # about a minute
+./gradlew :naite:test -Pfull    # 100,000 random versions, 10,000 damaged rows, 10,000 races
+scripts/check-quickstart.sh     # an empty Spring Boot project against the artifacts you built
+```
+
+Tests that need the database are skipped when `NAITE_TEST_JDBC_URL` is not set. On macOS with Homebrew,
+`scripts/pg-start.sh` starts a private PostgreSQL in `build/pg` and prints the variables.
+
+## Rules
+
+- A bug fix starts with a test that fails.
+- What naite wrote once, every later version must read. `FormatV1Test` guards that.
+- naite never puts the content of a document into an exception message.
+- A change that claims to be faster or smaller comes with numbers from `./gradlew :bench:run`.

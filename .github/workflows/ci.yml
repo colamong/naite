@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  NAITE_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/naite
+  NAITE_TEST_JDBC_USER: naite
+  NAITE_TEST_JDBC_PASSWORD: naite
+
+jobs:
+  test:
+    name: PostgreSQL ${{ matrix.postgresql }}, Spring Boot ${{ matrix.spring-boot }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        postgresql: ["16", "19"]
+        spring-boot: ["4.1.4", "4.2.1"]
+    services:
+      postgresql:
+        image: postgres:${{ matrix.postgresql }}
+        env:
+          POSTGRES_USER: naite
+          POSTGRES_PASSWORD: naite
+          POSTGRES_DB: naite
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U naite"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew :naite:build :naite-spring-boot-starter:build :example:build -PspringBoot=${{ matrix.spring-boot }}
+      - run: scripts/check-quickstart.sh ${{ matrix.spring-boot }}
+      - run: scripts/check-readme.py
+      - name: Benchmarks still compile
+        run: ./gradlew :bench:testClasses
