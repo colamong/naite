@@ -1,0 +1,128 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.colamong",
+    "module": "naite-spring-boot-starter",
+    "version": "0.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.colamong",
+          "module": "naite",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "org.springframework.boot",
+          "module": "spring-boot-dependencies",
+          "version": {
+            "requires": "4.1.4"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          },
+          "endorseStrictVersions": true
+        },
+        {
+          "group": "org.springframework.boot",
+          "module": "spring-boot-starter-jdbc"
+        }
+      ],
+      "files": [
+        {
+          "name": "naite-spring-boot-starter-0.1.0.jar",
+          "url": "naite-spring-boot-starter-0.1.0.jar",
+          "size": 8619,
+          "sha512": "46e3440df848b7b9885260a3513454cc0d42cfe6550ed614fa676259c61a65766dd3b2164860d9f6a1859bd590cda2fb52382624d9b63fa6a081cfa33364b493",
+          "sha256": "16017fd44c6b1be07fae04e2702695904d6c7bc37e64d147eb8a2a6a78f08f88",
+          "sha1": "f8a7aa55d327ce9accbced98e11864b401bae8fc",
+          "md5": "8719dd5313fedf5509c03e14aed0550e"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.colamong",
+          "module": "naite",
+          "version": {
+            "requires": "0.1.0"
+          }
+        },
+        {
+          "group": "org.springframework.boot",
+          "module": "spring-boot-dependencies",
+          "version": {
+            "requires": "4.1.4"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          },
+          "endorseStrictVersions": true
+        },
+        {
+          "group": "org.springframework.boot",
+          "module": "spring-boot-starter-jdbc"
+        }
+      ],
+      "files": [
+        {
+          "name": "naite-spring-boot-starter-0.1.0.jar",
+          "url": "naite-spring-boot-starter-0.1.0.jar",
+          "size": 8619,
+          "sha512": "46e3440df848b7b9885260a3513454cc0d42cfe6550ed614fa676259c61a65766dd3b2164860d9f6a1859bd590cda2fb52382624d9b63fa6a081cfa33364b493",
+          "sha256": "16017fd44c6b1be07fae04e2702695904d6c7bc37e64d147eb8a2a6a78f08f88",
+          "sha1": "f8a7aa55d327ce9accbced98e11864b401bae8fc",
+          "md5": "8719dd5313fedf5509c03e14aed0550e"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "naite-spring-boot-starter-0.1.0-sources.jar",
+          "url": "naite-spring-boot-starter-0.1.0-sources.jar",
+          "size": 4129,
+          "sha512": "190be7e688b97e33170bb102234a1e08cdddbd7a32b7c0ee9870f641cd247159d1cfc4928db67ee2090bcec6a4046f905292aa25ce5c85f04a085628c036f4b3",
+          "sha256": "3122c271d3ce1215269745966909fab4020321dda5a4dc388d76196f95ec308e",
+          "sha1": "b296726f77d7d3d8ecedf39f4babb7ca43ffbde4",
+          "md5": "4b95748764b47bb503e088c6ffab1f6d"
+        }
+      ]
+    }
+  ]
+}
