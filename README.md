@@ -132,33 +132,38 @@ Envers got the setup that favours them: one entity for each document, and only c
 
 | History | Bundle | Versions | naite | JSON copies, compressed | JaVers | Envers |
 |---|---|---|---|---|---|---|
-| langchain4j tutorials | 541 KB | 100 | **527 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
-| Spring Batch reference | 505 KB | 100 | **408 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
-| OpenTelemetry instrumentation docs | 278 KB | 100 | **208 KB** | 5.8 MB | 439 KB | 422 KB |
-| … its contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
-| … Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
-| OpenTelemetry Java docs | 49 KB | 100 | **71 KB** | 1.7 MB | 171 KB | 162 KB |
-| langchain4j image models | 15 KB | 70 | **49 KB** | 353 KB | 500 KB | 438 KB |
+| langchain4j tutorials | 541 KB | 100 | **528 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
+| Spring Batch reference | 505 KB | 100 | **406 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
+| OpenTelemetry instrumentation, all docs | 278 KB | 100 | **199 KB** | 5.8 MB | 439 KB | 422 KB |
+| OpenTelemetry instrumentation, contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
+| Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
+| OpenTelemetry Java docs | 49 KB | 100 | **72 KB** | 1.7 MB | 171 KB | 162 KB |
+| langchain4j image models | 15 KB | 70 | **48 KB** | 353 KB | 500 KB | 438 KB |
 | langchain4j search engines | 6.5 KB | 52 | **28 KB** | 150 KB | 295 KB | 239 KB |
-| one changelog | 426 KB | 100 | **347 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
-| another changelog | 253 KB | 100 | **263 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
+| OpenTelemetry instrumentation changelog | 426 KB | 100 | **345 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
+| OpenTelemetry Java changelog | 253 KB | 100 | **261 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
 
-naite takes 3% to 49% of the smaller of JaVers and Envers, 12% in the median.
+naite takes 3% to 47% of the smaller of JaVers and Envers, 12% in the median.
 
-**Speed**, 99th percentile in microseconds, as `naite / faster of JaVers and Envers`. Lower is better, bold is a win for naite:
+**Speed**, 99th percentile in microseconds, as `naite / faster of JaVers and Envers`. Lower is better, bold is a win for naite.
+Comparing means finding the changed documents and loading their text, not computing the changed lines. Each number comes from up
+to 10,000 calls, and from at least 1,000 for slower contenders; the raw results list the counts.
 
 | History | Save | Read latest | Read any | List | Compare |
 |---|---|---|---|---|---|
-| langchain4j tutorials, 541 KB | 2,988 / 2,507 | 1,018 / 889 | 1,329 / 1,062 | 76 / 74 | 2,505 / 1,859 |
-| OpenTelemetry Java docs, 49 KB | **436 / 554** | 211 / 185 | 260 / 240 | 74 / 72 | **332 / 479** |
-| langchain4j search engines, 6.5 KB | **347 / 436** | 73 / 50 | **157 / 184** | **63 / 63** | **242 / 473** |
-| one changelog, 426 KB | 3,723 / 3,285 | **517 / 584** | 1,345 / 671 | 80 / 72 | 2,359 / 1,456 |
+| langchain4j tutorials, 541 KB | 3,265 / 2,785 | 1,015 / 881 | 1,638 / 1,308 | **78 / 79** | 2,486 / 1,858 |
+| OpenTelemetry Java docs, 49 KB | **444 / 470** | 326 / 237 | 470 / 432 | 75 / 74 | **339 / 477** |
+| langchain4j search engines, 6.5 KB | **344 / 648** | 72 / 51 | **167 / 179** | 67 / 64 | **261 / 488** |
+| OpenTelemetry instrumentation changelog, 426 KB | **3,101 / 3,113** | **673 / 681** | 1,656 / 875 | 80 / 74 | 2,286 / 1,440 |
 
-**naite wins 7 of 20.** It is slower at reading the latest version of most bundles, because it decompresses and checks
+**naite wins 8 of 20.** It is slower at reading the latest version of most bundles, because it decompresses and checks
 the hash of every document. It is slowest for old versions of a single large document, where many small differences have to be
 applied one after another. We had set out to win all 20.
+Several pairs are within a few percent and can change sides between runs.
 
-**Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: W
+**Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: naite saves
+1.39 times as many versions per second at 541 KB and 1.15 times at 49 KB, but only 0.51 times at 6.5 KB. A save needs one more
+round trip to the database than a plain insert, which weighs most when there is little to write.
 
 Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of random damage to stored rows without one wrong answer, and
 10,000 races of 32 writers for the same bundle.

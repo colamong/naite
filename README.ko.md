@@ -130,33 +130,37 @@ Liveblocks나 Tiptap 같은 호스팅 편집기도 버전을 보관하고 실시
 
 | 이력 | 묶음 | 버전 | naite | 압축한 JSON 복사본 | JaVers | Envers |
 |---|---|---|---|---|---|---|
-| langchain4j tutorials | 541 KB | 100 | **527 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
-| Spring Batch reference | 505 KB | 100 | **408 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
-| OpenTelemetry instrumentation docs | 278 KB | 100 | **208 KB** | 5.8 MB | 439 KB | 422 KB |
-| … its contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
-| … Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
-| OpenTelemetry Java docs | 49 KB | 100 | **71 KB** | 1.7 MB | 171 KB | 162 KB |
-| langchain4j image models | 15 KB | 70 | **49 KB** | 353 KB | 500 KB | 438 KB |
+| langchain4j tutorials | 541 KB | 100 | **528 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
+| Spring Batch reference | 505 KB | 100 | **406 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
+| OpenTelemetry instrumentation, all docs | 278 KB | 100 | **199 KB** | 5.8 MB | 439 KB | 422 KB |
+| OpenTelemetry instrumentation, contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
+| Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
+| OpenTelemetry Java docs | 49 KB | 100 | **72 KB** | 1.7 MB | 171 KB | 162 KB |
+| langchain4j image models | 15 KB | 70 | **48 KB** | 353 KB | 500 KB | 438 KB |
 | langchain4j search engines | 6.5 KB | 52 | **28 KB** | 150 KB | 295 KB | 239 KB |
-| one changelog | 426 KB | 100 | **347 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
-| another changelog | 253 KB | 100 | **263 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
+| OpenTelemetry instrumentation changelog | 426 KB | 100 | **345 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
+| OpenTelemetry Java changelog | 253 KB | 100 | **261 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
 
-JaVers와 Envers 중 작은 쪽의 3%~49%이고 중앙값은 12%입니다.
+JaVers와 Envers 중 작은 쪽의 3%~47%이고 중앙값은 12%입니다.
 
 **속도**는 99번째 백분위수(마이크로초)이고 `naite / JaVers와 Envers 중 빠른 쪽`으로 적었습니다. 작을수록 좋습니다. naite가 이긴
-칸은 굵게 표시했습니다.
+칸은 굵게 표시했습니다. 비교는 바뀐 문서를 찾아 본문을 읽는 데까지이고, 바뀐 줄을 계산하는 시간은 넣지 않았습니다. 값마다 최대
+10,000번 호출했습니다. 느린 쪽은 더 적게 호출했지만 1,000번은 넘습니다. 정확한 횟수는 결과 원본에 있습니다.
 
 | 이력 | 저장 | 최신 읽기 | 아무 버전 읽기 | 목록 | 비교 |
 |---|---|---|---|---|---|
-| langchain4j tutorials, 541 KB | 2,988 / 2,507 | 1,018 / 889 | 1,329 / 1,062 | 76 / 74 | 2,505 / 1,859 |
-| OpenTelemetry Java docs, 49 KB | **436 / 554** | 211 / 185 | 260 / 240 | 74 / 72 | **332 / 479** |
-| langchain4j search engines, 6.5 KB | **347 / 436** | 73 / 50 | **157 / 184** | **63 / 63** | **242 / 473** |
-| one changelog, 426 KB | 3,723 / 3,285 | **517 / 584** | 1,345 / 671 | 80 / 72 | 2,359 / 1,456 |
+| langchain4j tutorials, 541 KB | 3,265 / 2,785 | 1,015 / 881 | 1,638 / 1,308 | **78 / 79** | 2,486 / 1,858 |
+| OpenTelemetry Java docs, 49 KB | **444 / 470** | 326 / 237 | 470 / 432 | 75 / 74 | **339 / 477** |
+| langchain4j search engines, 6.5 KB | **344 / 648** | 72 / 51 | **167 / 179** | 67 / 64 | **261 / 488** |
+| OpenTelemetry instrumentation changelog, 426 KB | **3,101 / 3,113** | **673 / 681** | 1,656 / 875 | 80 / 74 | 2,286 / 1,440 |
 
-**20개 중 7개를 이겼습니다.** 최신 버전 읽기는 대부분 더 느립니다. 모든 문서의 압축을 풀고 해시를 확인하기 때문입니다. 큰 문서
+**20개 중 8개를 이겼습니다.** 최신 버전 읽기는 대부분 더 느립니다. 모든 문서의 압축을 풀고 해시를 확인하기 때문입니다. 큰 문서
 하나뿐인 묶음의 옛 버전이 가장 느립니다. 작은 차이를 여러 번 차례로 적용해야 합니다. 원래 목표는 20개를 모두 이기는 것이었습니다.
+몇 퍼센트 차이인 칸이 여럿이라 다시 재면 승패가 바뀔 수 있습니다.
 
-**동시 저장**은 연결 16개와 묶음 64개로 압축한 JSON 복사본과 비교했습니다. W2
+**동시 저장**은 연결 16개와 묶음 64개로 압축한 JSON 복사본과 비교했습니다. 초당 저장 횟수가 541KB 묶음에서 1.39배,
+49KB 묶음에서 1.15배이고, 6.5KB 묶음에서는 0.51배로 느립니다. 단순 삽입보다 DB를 한 번 더 왕복하는데,
+쓸 내용이 적을수록 이 비용이 크게 드러납니다.
 
 시험에서는 무작위 버전 10만 개를 바이트 단위로 비교하고, 저장된 행을 1만 번 무작위로 망가뜨려 틀린 내용이 한 번도 나오지 않는지
 확인하고, 한 묶음에 32개가 동시에 저장하는 경쟁을 1만 번 되풀이합니다.
