@@ -131,6 +131,22 @@ class VersionWriterTest {
         }
     }
 
+    /** Only one of them would be updated or removed. */
+    @Test
+    void refusesTwoDocumentsWithTheSameKey() {
+        naite.save(BUNDLE, 0, Map.of("a", "one"));
+        naite.save(BUNDLE, 1, Map.of("a", "one", "b", "one"));
+        damage("b", content -> {
+            HeadDoc doc = content.doc();
+            return new HeadContent(
+                    new HeadDoc(doc.id(), "a", doc.hash(), doc.size(), doc.storedSize()), content.content());
+        });
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> naite.save(BUNDLE, 2, Map.of("a", "two")))
+                .withMessageContaining("same key");
+    }
+
     @Test
     void refusesDocumentNumbersThatWereNeverGivenOut() {
         naite.save(BUNDLE, 0, Map.of("a", "one"));
@@ -153,8 +169,9 @@ class VersionWriterTest {
                 .orElseThrow();
         storage.write(BUNDLE, latest.head().version(), new ContentHint(Map.of(), false), session -> {
             Head head = session.head();
-            HeadUpdate update = new HeadUpdate(
-                    head, List.of(change.apply(victim)), List.of(), Optional.empty());
+            HeadContent changed = change.apply(victim);
+            List<Integer> replaced = changed.doc().id() == victim.doc().id() ? List.of() : List.of(victim.doc().id());
+            HeadUpdate update = new HeadUpdate(head, List.of(changed), replaced, Optional.empty());
             session.apply(update, Optional.empty(), Instant.EPOCH);
             return null;
         });

@@ -87,7 +87,12 @@ public final class VersionRestorer {
         if (startsAtHead && wanted.test(head.version())) {
             found.put(head.version(), snapshot(head.version(), head.createdAt(), head.commit(), head.stateHash()));
         }
+        long newer = startsAtHead ? head.version() : stored.rows().getFirst().version() + 1;
         for (HistoryRow row : stored.rows()) {
+            if (row.version() != newer - 1) {
+                throw new CorruptedVersionException("version " + (newer - 1) + " is missing from the history");
+            }
+            newer = row.version();
             stepBack(row);
             if (wanted.test(row.version())) {
                 found.put(row.version(), snapshot(row.version(), row.createdAt(), row.commit(), row.stateHash()));
@@ -129,19 +134,30 @@ public final class VersionRestorer {
     }
 
     private Snapshot snapshot(long version, Instant createdAt, Commit commit, byte[] stateHash) {
+        requireBundleSize(version);
         Map<String, byte[]> hashes = new HashMap<>();
         Map<String, String> documents = new LinkedHashMap<>();
         // One buffer for all documents. Finishing them one by one keeps each in the processor's cache.
         byte[] buffer = new byte[largestCompressed()];
         for (Doc doc : docs.values()) {
             Finished document = finished.computeIfAbsent(doc, unfinished -> finish(unfinished, buffer));
-            hashes.put(doc.key(), document.hash());
+            if (hashes.put(doc.key(), document.hash()) != null) {
+                throw new CorruptedVersionException("version " + version + " has two documents with the same key");
+            }
             documents.put(doc.key(), document.text());
         }
         if (!Arrays.equals(stateHash, Hashes.state(hashes))) {
             throw new CorruptedVersionException("version " + version + " does not match its hash");
         }
         return new Snapshot(version, createdAt, commit.author(), commit.message(), documents);
+    }
+
+    /** Damaged rows can claim far more text than was ever saved. */
+    private void requireBundleSize(long version) {
+        if (docs.values().stream().mapToLong(Doc::size).sum() > Limits.MAX_BUNDLE_BYTES) {
+            throw new CorruptedVersionException(
+                    "version " + version + " is longer than " + Limits.MAX_BUNDLE_BYTES + " bytes");
+        }
     }
 
     private Finished finish(Doc doc, byte[] buffer) {

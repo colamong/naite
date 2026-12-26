@@ -37,7 +37,11 @@ public final class VersionWriter {
         this.session = session;
         this.codec = codec;
         this.head = session.head();
-        session.docs().forEach(doc -> docs.put(doc.key(), doc));
+        for (HeadDoc doc : session.docs()) {
+            if (docs.put(doc.key(), doc) != null) {
+                throw new CorruptedVersionException("the latest version has two documents with the same key");
+            }
+        }
     }
 
     /** Saves {@code edit} as a new version, prunes the bundle, and returns the version. */

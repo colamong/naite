@@ -113,6 +113,10 @@ public final class DocCodec implements AutoCloseable {
 
     /** Must come before allocating {@code size} bytes, because a damaged size can be huge. */
     static void requireDeclaredSize(byte[] frame, int size) {
+        if (size > Limits.MAX_DOCUMENT_BYTES) {
+            throw new CorruptedVersionException(
+                    "stored document is longer than " + Limits.MAX_DOCUMENT_BYTES + " bytes");
+        }
         if (size < 0 || frame.length == 0 || Zstd.getFrameContentSize(frame) != size) {
             throw new CorruptedVersionException("stored document does not declare " + size + " bytes");
         }

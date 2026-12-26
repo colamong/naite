@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -231,6 +233,17 @@ public abstract class StorageContract {
     void acceptsAnAgeLongerThanTime() {
         Naite naite = withVersions(2);
         assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofSeconds(Long.MAX_VALUE)))).isZero();
+    }
+
+    @Test
+    void countsWithoutLookingAtTheTime() {
+        Clock antiquity = Clock.fixed(Instant.parse("-0043-03-15T12:00:00Z"), ZoneOffset.UTC);
+        Naite naite = newNaite().clock(antiquity).build();
+        naite.save(bundle, 0, Map.of("a", "1"));
+        naite.save(bundle, 1, Map.of("a", "2"));
+
+        assertThat(naite.prune(bundle, Retention.keepLast(2))).isZero();
+        assertThat(naite.read(bundle, 1).createdAt()).isEqualTo(antiquity.instant());
     }
 
     @Test

@@ -14,6 +14,7 @@ import io.github.colamong.naite.spi.StoredVersion;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class VersionRestorerTest {
@@ -51,6 +52,37 @@ class VersionRestorerTest {
             assertCorrupted(new StoredVersion(
                     head("latest"), List.of(new HeadContent(doc, right.content())), List.of()));
         }
+    }
+
+    @Test
+    void refusesMoreTextThanABundleCanHold() {
+        byte[] frame = new DocCodec().full(new byte[Limits.MAX_DOCUMENT_BYTES]);
+        List<HeadContent> docs = IntStream.rangeClosed(1, 5)
+                .mapToObj(id -> new HeadContent(
+                        new HeadDoc(id, "doc-" + id, new byte[32], Limits.MAX_DOCUMENT_BYTES, frame.length), frame))
+                .toList();
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> VersionRestorer.restore(new StoredVersion(head("latest"), docs, List.of())))
+                .withMessageContaining("longer than");
+    }
+
+    @Test
+    void refusesTwoDocumentsWithTheSameKey() {
+        HeadContent right = content();
+        HeadDoc twin = new HeadDoc(0, "a", right.doc().hash(), LATEST.length, right.content().length);
+
+        assertCorrupted(new StoredVersion(
+                head("latest"), List.of(new HeadContent(twin, right.content()), right), List.of()));
+    }
+
+    @Test
+    void refusesAHistoryWithAMissingRow() {
+        byte[] nothingChanged = UndoPayload.encode(List.of());
+        Head third = new Head(3, Instant.EPOCH, stateHash("latest"), Commit.none(), 2, 2, 4);
+
+        assertCorrupted(new StoredVersion(
+                third, List.of(content()), List.of(row(stateHash("latest"), nothingChanged))));
     }
 
     @Test

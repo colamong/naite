@@ -94,6 +94,14 @@ class DocCodecTest {
     }
 
     @Test
+    void refusesDocumentsThatCouldNotHaveBeenSaved() {
+        byte[] tooLong = new byte[Limits.MAX_DOCUMENT_BYTES + 1];
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> codec.expandFull(codec.full(tooLong), tooLong.length));
+    }
+
+    @Test
     void doesNotCarryAnythingOverToTheNextDocument() {
         byte[] large = prose(4 * MIB);
         byte[] small = prose(1000);

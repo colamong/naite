@@ -37,6 +37,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.PGConnection;
+import org.postgresql.jdbc.AutoSave;
 
 class PostgresTransactionTest {
 
@@ -186,6 +187,28 @@ class PostgresTransactionTest {
         assertThat(calls).containsExactly("statement", "statement", "commit while idle");
         assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1", "b", "1", "c", "1"));
         assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "1", "b", "2", "d", "1"));
+    }
+
+    /** With autosave, only the statement that failed is undone. */
+    @Test
+    void createsABundleWholeOrNotAtAll() throws SQLException {
+        DATABASE.execute("ALTER TABLE naite_head ADD CONSTRAINT refused CHECK (doc_key <> 'refused')");
+        try (Connection connection = transaction(Connection.TRANSACTION_READ_COMMITTED)) {
+            PGConnection postgres = connection.unwrap(PGConnection.class);
+            AutoSave before = postgres.getAutosave();
+            postgres.setAutosave(AutoSave.ALWAYS);
+            try {
+                assertThatExceptionOfType(StorageException.class)
+                        .isThrownBy(() -> naite.on(connection).save(bundle, 0, Map.of("refused", "1")));
+                connection.commit();
+            } finally {
+                postgres.setAutosave(before);
+            }
+        } finally {
+            DATABASE.execute("ALTER TABLE naite_head DROP CONSTRAINT refused");
+        }
+        assertThat(naite.versions(bundle)).isEmpty();
+        assertThat(naite.save(bundle, 0, Map.of("a", "1"))).isEqualTo(1);
     }
 
     @Test

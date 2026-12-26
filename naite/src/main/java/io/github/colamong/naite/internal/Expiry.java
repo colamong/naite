@@ -7,8 +7,8 @@ import java.time.Instant;
 /** Turns a retention age into a point in time. */
 public final class Expiry {
 
-    /** Older than any version, and within what databases can store. */
-    private static final Instant BEFORE_ALL_VERSIONS = Instant.parse("0001-01-01T00:00:00Z");
+    /** Older than any version. PostgreSQL stores nothing before 4713 BC. */
+    private static final Instant BEFORE_ALL_VERSIONS = Instant.parse("-4711-01-01T00:00:00Z");
 
     private Expiry() {}
 

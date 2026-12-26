@@ -8,6 +8,9 @@ import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.TestDatabase;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -23,6 +26,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,13 +38,17 @@ class NaiteAutoConfigurationTest {
 
     private final String bundle = "bundle-" + UUID.randomUUID();
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(
-                    DataSourceAutoConfiguration.class,
-                    DataSourceTransactionManagerAutoConfiguration.class,
-                    TransactionAutoConfiguration.class,
-                    NaiteAutoConfiguration.class))
-            .withBean(DataSource.class, DATABASE::dataSource, definition -> definition.setDestroyMethodName(""));
+    private final ApplicationContextRunner runner = ownDataSource(DATABASE.dataSource());
+
+    private static ApplicationContextRunner ownDataSource(DataSource dataSource) {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        DataSourceAutoConfiguration.class,
+                        DataSourceTransactionManagerAutoConfiguration.class,
+                        TransactionAutoConfiguration.class,
+                        NaiteAutoConfiguration.class))
+                .withBean(DataSource.class, () -> dataSource, definition -> definition.setDestroyMethodName(""));
+    }
 
     @AfterEach
     void dropTables() throws Exception {
@@ -114,6 +122,28 @@ class NaiteAutoConfigurationTest {
                 status.setRollbackOnly();
             });
             assertThat(naite.versions(bundle)).extracting("version").containsExactly(1L);
+        });
+    }
+
+    /** Such a proxy lets libraries that ask for a connection themselves join; Spring binds to what is behind it. */
+    @Test
+    void takesPartInTheTransactionBehindATransactionAwareProxy() {
+        ownDataSource(new TransactionAwareDataSourceProxy(DATABASE.dataSource())).run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            DataSource dataSource = context.getBean(DataSource.class);
+            naite.save(bundle, 0, Map.of("a", "1"));
+            context.getBean(TransactionTemplate.class).executeWithoutResult(status -> {
+                try (Connection connection = dataSource.getConnection();
+                        Statement statement = connection.createStatement()) {
+                    statement.execute("UPDATE naite_bundle SET head_author = 'the application'");
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+                naite.save(bundle, 1, Map.of("a", "2"));
+                status.setRollbackOnly();
+            });
+            assertThat(naite.versions(bundle)).extracting("version").containsExactly(1L);
+            assertThat(naite.versions(bundle).getFirst().author()).isEmpty();
         });
     }
 

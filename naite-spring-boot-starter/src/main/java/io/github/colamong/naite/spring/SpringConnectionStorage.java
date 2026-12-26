@@ -12,11 +12,13 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.Function;
 import javax.sql.DataSource;
 import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Works inside the current Spring transaction, or in a transaction of its own if there is none. */
@@ -25,9 +27,15 @@ final class SpringConnectionStorage implements BundleStorage {
     private final DataSource dataSource;
     private final BundleStorage storage;
 
+    /**
+     * Transaction managers bind connections to the data source behind a transaction-aware proxy. The proxy would hand
+     * out the connection of the caller as if it were a new one, and its transaction would be committed too early.
+     */
     SpringConnectionStorage(DataSource dataSource) {
-        this.dataSource = dataSource;
-        this.storage = new PostgresStorage(dataSource);
+        this.dataSource = dataSource instanceof TransactionAwareDataSourceProxy proxy
+                ? Objects.requireNonNull(proxy.getTargetDataSource())
+                : dataSource;
+        this.storage = new PostgresStorage(this.dataSource);
     }
 
     /**

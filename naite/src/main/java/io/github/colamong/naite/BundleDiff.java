@@ -10,7 +10,10 @@ import java.util.SortedMap;
  */
 public record BundleDiff(long before, long after, SortedMap<String, DocumentChange> changes) {
 
-    /** Returns a patch in the format of {@code git diff}. {@code git apply} reads it. */
+    /**
+     * Returns a patch in the format of {@code git diff}. {@code git apply} reads it if every key is also a path that
+     * Git accepts; it refuses paths such as {@code ../notes.md}.
+     */
     public String toUnifiedDiff() {
         return UnifiedDiff.of(changes);
     }

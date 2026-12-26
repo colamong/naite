@@ -56,18 +56,22 @@ final class PostgresSession implements WriteSession {
     private static final String CONTENTS =
             "SELECT doc_id, content FROM naite_head WHERE bundle_id = ? AND doc_id = ANY (?)";
 
+    /** One statement, so that a caller's transaction never keeps a bundle without its documents. */
     private static final String CREATE_BUNDLE = """
-            INSERT INTO naite_bundle (head_version, head_created_at, head_hash, head_author, head_message,
-                                      next_doc_id, undo_count, undo_bytes, name)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (name) DO NOTHING
-            RETURNING id""";
+            WITH bundle AS (
+                INSERT INTO naite_bundle (head_version, head_created_at, head_hash, head_author, head_message,
+                                          next_doc_id, undo_count, undo_bytes, name)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (name) DO NOTHING
+                RETURNING id
+            ), added AS (
+                INSERT INTO naite_head (bundle_id, doc_id, doc_key, content_hash, content_size, content)
+                SELECT bundle.id, doc.*
+                  FROM bundle, unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[]) AS doc
+            )
+            SELECT id FROM bundle""";
 
     private static final String CURRENT_VERSION = "SELECT head_version FROM naite_bundle WHERE name = ?";
-
-    private static final String INSERT_DOCS = """
-            INSERT INTO naite_head (bundle_id, doc_id, doc_key, content_hash, content_size, content)
-            SELECT ?::bigint, * FROM unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[])""";
 
     /** Everything one new version changes, except for the first version. */
     private static final String REPLACE_HEAD = """
@@ -84,8 +88,8 @@ final class PostgresSession implements WriteSession {
                   FROM unnest(?::int[], ?::bytea[], ?::int[], ?::bytea[]) AS doc (id, hash, size, content)
                  WHERE bundle_id = ? AND doc_id = doc.id
             ), added AS (
-            """ + INSERT_DOCS + """
-
+                INSERT INTO naite_head (bundle_id, doc_id, doc_key, content_hash, content_size, content)
+                SELECT ?::bigint, * FROM unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[])
             )
             INSERT INTO naite_history (bundle_id, version, created_at, state_hash, author, message, keyframe, payload)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)""";
@@ -252,21 +256,14 @@ final class PostgresSession implements WriteSession {
     }
 
     private void createBundle(HeadUpdate update) throws SQLException {
-        long newId = insertBundle(update.head());
-        try (PreparedStatement statement = connection.prepareStatement(INSERT_DOCS)) {
-            addInserts(new Parameters(statement), newId, update.upserts());
-            statement.executeUpdate();
-        }
-    }
-
-    private long insertBundle(Head next) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(CREATE_BUNDLE)) {
             Parameters parameters = new Parameters(statement);
-            addHead(parameters, next);
+            addHead(parameters, update.head());
             parameters.add(bundle);
+            addInserts(parameters, update.upserts());
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
-                    return result.getLong("id");
+                    return;
                 }
             }
         } catch (SQLException e) {
@@ -306,7 +303,8 @@ final class PostgresSession implements WriteSession {
             List<HeadContent> added = update.upserts().stream()
                     .filter(content -> content.doc().id() >= head.nextDocId())
                     .toList();
-            addInserts(parameters, id, added);
+            parameters.add(id);
+            addInserts(parameters, added);
 
             HistoryRow row = update.superseded().orElseThrow();
             parameters.add(id);
@@ -324,8 +322,7 @@ final class PostgresSession implements WriteSession {
         }
     }
 
-    private static void addInserts(Parameters parameters, long bundleId, List<HeadContent> docs) throws SQLException {
-        parameters.add(bundleId);
+    private static void addInserts(Parameters parameters, List<HeadContent> docs) throws SQLException {
         parameters.addIntegers(docs.stream().map(content -> content.doc().id()));
         parameters.addTexts(docs.stream().map(content -> content.doc().key()).toList());
         addContents(parameters, docs);
