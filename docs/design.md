@@ -202,7 +202,7 @@ Snapshot            old      = naite.read("user-42", v1);
 List<VersionInfo>   versions = naite.versions("user-42");      // 번호, 시각, 작성자, 설명
 BundleDiff          diff     = naite.diff("user-42", v1, v2);  // Added · Removed · Modified(줄 단위)
 long                v3       = naite.restore("user-42", v1, v2); // v1 내용으로 새 버전. 기대 버전 v2
-int                 removed  = naite.prune("user-42", Retention.keepLast(100).maxAge(Duration.ofDays(90)));
+int                 removed  = naite.prune("user-42", Retention.keepLast(100).andMaxAge(Duration.ofDays(90)));
 ```
 
 ```java
