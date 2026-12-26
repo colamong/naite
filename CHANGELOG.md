@@ -2,7 +2,7 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-27)
 
 - `Naite.repair` saves a new version when the latest one is damaged. Before, a bundle could reach a state in which every save failed.
 - `Naite.bundles` lists the names of the bundles, so that all of them can be pruned.
