@@ -1,0 +1,166 @@
+package io.github.colamong.naite.spring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import io.github.colamong.naite.Naite;
+import io.github.colamong.naite.Retention;
+import io.github.colamong.naite.StorageException;
+import io.github.colamong.naite.TestDatabase;
+import java.util.Map;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+class NaiteAutoConfigurationTest {
+
+    @RegisterExtension
+    static final TestDatabase DATABASE = new TestDatabase();
+
+    private final String bundle = "bundle-" + UUID.randomUUID();
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(
+                    DataSourceAutoConfiguration.class,
+                    DataSourceTransactionManagerAutoConfiguration.class,
+                    TransactionAutoConfiguration.class,
+                    NaiteAutoConfiguration.class))
+            .withBean(DataSource.class, DATABASE::dataSource, definition -> definition.setDestroyMethodName(""));
+
+    @AfterEach
+    void dropTables() throws Exception {
+        DATABASE.execute("DROP TABLE IF EXISTS naite_history, naite_head, naite_bundle");
+    }
+
+    @Test
+    void worksWithNothingButADataSource() {
+        runner.run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            assertThat(naite.save(bundle, 0, Map.of("a", "1"))).isEqualTo(1);
+            assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "1"));
+        });
+    }
+
+    @Test
+    void backsOffWithoutADataSourceOrWithAnotherNaite() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(NaiteAutoConfiguration.class))
+                .run(context -> assertThat(context).doesNotHaveBean(Naite.class));
+        Naite own = Naite.inMemory().build();
+        runner.withBean(Naite.class, () -> own)
+                .run(context -> assertThat(context.getBean(Naite.class)).isSameAs(own));
+    }
+
+    @Test
+    void leavesTheTablesToAMigrationToolWhenAskedTo() {
+        runner.withPropertyValues("naite.schema.create=false").run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            assertThatExceptionOfType(StorageException.class).isThrownBy(() -> naite.latest(bundle));
+        });
+    }
+
+    @Test
+    void prunesAsConfigured() {
+        runner.withPropertyValues("naite.retention.keep-last=2", "naite.retention.max-age=90d")
+                .run(context -> {
+                    Naite naite = context.getBean(Naite.class);
+                    for (int version = 0; version < 4; version++) {
+                        naite.save(bundle, version, Map.of("a", "text " + version));
+                    }
+                    assertThat(naite.versions(bundle)).extracting("version").containsExactly(4L, 3L);
+                });
+        runner.withPropertyValues("naite.retention.keep-last=0")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void takesPartInTheTransactionOfTheCaller() {
+        runner.withUserConfiguration(Services.class).run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            Service service = context.getBean(Service.class);
+            assertThatIllegalStateException().isThrownBy(() -> service.saveAndFail(bundle));
+            assertThat(naite.latest(bundle)).isEmpty();
+            assertThat(service.saveAndRead(bundle)).isEqualTo("1");
+            assertThat(naite.latest(bundle)).isPresent();
+        });
+    }
+
+    @Test
+    void readsAndPrunesInTheTransactionOfTheCaller() {
+        runner.run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            TransactionTemplate transaction = context.getBean(TransactionTemplate.class);
+            naite.save(bundle, 0, Map.of("a", "1"));
+            transaction.executeWithoutResult(status -> {
+                naite.save(bundle, 1, Map.of("a", "2"));
+                assertThat(naite.versions(bundle)).hasSize(2);
+                assertThat(naite.read(bundle, 2).documents()).containsEntry("a", "2");
+                assertThat(naite.prune(bundle, Retention.keepLast(1))).isEqualTo(1);
+                status.setRollbackOnly();
+            });
+            assertThat(naite.versions(bundle)).extracting("version").containsExactly(1L);
+        });
+    }
+
+    /** Joining would leave the version uncommitted, or fail. */
+    @Test
+    void commitsByItselfInATransactionOfAnotherDataSource() {
+        runner.run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            DataSource other = new DelegatingDataSource(DATABASE.dataSource());
+            TransactionTemplate foreign = new TransactionTemplate(new JdbcTransactionManager(other));
+            foreign.executeWithoutResult(status -> {
+                naite.save(bundle, 0, Map.of("a", "1"));
+                new JdbcTemplate(DATABASE.dataSource()).queryForObject("SELECT 1", Integer.class);
+                naite.save(bundle, 1, Map.of("a", "2"));
+                status.setRollbackOnly();
+            });
+            assertThat(naite.versions(bundle)).hasSize(2);
+        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class Services {
+
+        @Bean
+        Service service(Naite naite) {
+            return new Service(naite);
+        }
+    }
+
+    static class Service {
+
+        private final Naite naite;
+
+        Service(Naite naite) {
+            this.naite = naite;
+        }
+
+        @Transactional
+        public void saveAndFail(String bundle) {
+            naite.save(bundle, 0, Map.of("a", "1"));
+            throw new IllegalStateException("after saving");
+        }
+
+        @Transactional
+        public String saveAndRead(String bundle) {
+            naite.save(bundle, 0, Map.of("a", "1"));
+            return naite.latest(bundle).orElseThrow().documents().get("a");
+        }
+    }
+}

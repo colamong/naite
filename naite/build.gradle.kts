@@ -1,13 +1,13 @@
 plugins {
     `java-library`
     `java-test-fixtures`
-    `maven-publish`
+    alias(libs.plugins.publish)
 }
+
+description = "Keeps every version of a bundle of text documents in PostgreSQL"
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
-    withSourcesJar()
-    withJavadocJar()
 }
 
 dependencies {
@@ -45,15 +45,7 @@ tasks.test {
     }
 }
 
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            from(components["java"])
-            suppressAllPomMetadataWarnings()
-        }
-    }
-}
-// 시험 도우미는 배포하지 않는다.
+// The test helpers are not published.
 (components["java"] as AdhocComponentWithVariants).apply {
     withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
     withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }

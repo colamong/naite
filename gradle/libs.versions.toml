@@ -9,6 +9,8 @@ jackson = "2.23.1"
 hdrhistogram = "2.2.2"
 javers = "7.14.2"
 hibernate = "7.4.18.Final"
+spring-boot = "4.1.4"
+publish = "0.37.0"
 
 [libraries]
 zstd = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
@@ -23,3 +25,9 @@ jackson = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref 
 hdrhistogram = { module = "org.hdrhistogram:HdrHistogram", version.ref = "hdrhistogram" }
 javers = { module = "org.javers:javers-persistence-sql", version.ref = "javers" }
 envers = { module = "org.hibernate.orm:hibernate-envers", version.ref = "hibernate" }
+spring-boot-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-boot-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }
+spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+
+[plugins]
+publish = { id = "com.vanniktech.maven.publish", version.ref = "publish" }
