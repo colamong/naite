@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Random;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,30 +17,37 @@ class DocCodecTest {
 
     private static final int MIB = 1024 * 1024;
 
+    private final DocCodec codec = new DocCodec();
+
+    @AfterEach
+    void close() {
+        codec.close();
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {1024, 40 * 1024, MIB, 4 * MIB, 16 * MIB - 30})
     void smallEditMakesSmallDelta(int size) {
         byte[] before = prose(size);
         byte[] after = insert(before, size / 10, "thirty bytes of a small edit..".getBytes(StandardCharsets.UTF_8));
 
-        byte[] delta = DocCodec.delta(after, before);
+        byte[] delta = codec.delta(after, before);
 
-        assertThat(DocCodec.expandDelta(after, delta, before.length)).isEqualTo(before);
-        assertThat(delta.length).isLessThanOrEqualTo(Math.max(200, DocCodec.full(before).length / 100));
+        assertThat(codec.expandDelta(after, delta, before.length)).isEqualTo(before);
+        assertThat(delta.length).isLessThanOrEqualTo(Math.max(200, codec.full(before).length / 100));
     }
 
     @Test
     void fullRoundTrips() {
         for (byte[] raw : new byte[][] {{}, {0}, prose(5000)}) {
-            assertThat(DocCodec.expandFull(DocCodec.full(raw), raw.length)).isEqualTo(raw);
+            assertThat(codec.expandFull(codec.full(raw), raw.length)).isEqualTo(raw);
         }
     }
 
     @Test
     void deltaRoundTripsWithEmptySides() {
         byte[] text = prose(100);
-        assertThat(DocCodec.expandDelta(text, DocCodec.delta(text, new byte[0]), 0)).isEmpty();
-        assertThat(DocCodec.expandDelta(new byte[0], DocCodec.delta(new byte[0], text), 100)).isEqualTo(text);
+        assertThat(codec.expandDelta(text, codec.delta(text, new byte[0]), 0)).isEmpty();
+        assertThat(codec.expandDelta(new byte[0], codec.delta(new byte[0], text), 100)).isEqualTo(text);
     }
 
     /** Text cannot start with these bytes, but the codec must not depend on that. */
@@ -49,19 +57,38 @@ class DocCodecTest {
         System.arraycopy(new byte[] {0x37, (byte) 0xA4, 0x30, (byte) 0xEC}, 0, base, 0, 4);
         byte[] target = insert(base, 500, new byte[] {1, 2, 3});
 
-        assertThat(DocCodec.expandDelta(base, DocCodec.delta(base, target), target.length)).isEqualTo(target);
+        assertThat(codec.expandDelta(base, codec.delta(base, target), target.length)).isEqualTo(target);
     }
 
     @Test
     void reportsDamageAsCorruption() {
         byte[] raw = prose(1000);
-        byte[] frame = DocCodec.full(raw);
+        byte[] frame = codec.full(raw);
 
-        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> DocCodec.expandFull(frame, 999));
-        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> DocCodec.expandFull(frame, 1001));
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> codec.expandFull(frame, 999));
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> codec.expandFull(frame, 1001));
         assertThatExceptionOfType(CorruptedVersionException.class)
-                .isThrownBy(() -> DocCodec.expandFull(Arrays.copyOf(frame, frame.length / 2), 1000));
-        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> DocCodec.expandFull(raw, 1000));
+                .isThrownBy(() -> codec.expandFull(Arrays.copyOf(frame, frame.length / 2), 1000));
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> codec.expandFull(raw, 1000));
+    }
+
+    @Test
+    void doesNotCarryAnythingOverToTheNextDocument() {
+        byte[] large = prose(4 * MIB);
+        byte[] small = prose(1000);
+        byte[] fullAlone = codec.full(small);
+        byte[] deltaAlone = codec.delta(insert(small, 10, new byte[] {1}), small);
+
+        codec.delta(large, small);
+        assertThat(codec.full(small)).isEqualTo(fullAlone);
+        codec.delta(large, small);
+        assertThat(codec.delta(insert(small, 10, new byte[] {1}), small)).isEqualTo(deltaAlone);
+
+        byte[] needsBase = codec.delta(small, small);
+        assertThat(codec.expandDelta(small, needsBase, 1000)).isEqualTo(small);
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> codec.expandFull(needsBase, 1000));
+        assertThat(codec.expandFull(fullAlone, 1000)).isEqualTo(small);
     }
 
     /** Pseudo-random words, so the text compresses like prose and not like a repeated pattern. */

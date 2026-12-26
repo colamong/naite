@@ -42,12 +42,22 @@ class VersionRestorerTest {
         }
     }
 
+    @Test
+    void refusesContentOfTheWrongSize() {
+        HeadContent right = content();
+        for (int size : new int[] {LATEST.length - 1, LATEST.length + 1}) {
+            HeadDoc doc = new HeadDoc(1, "a", right.doc().hash(), size, right.content().length);
+            assertCorrupted(new StoredVersion(
+                    head("latest"), List.of(new HeadContent(doc, right.content())), List.of()));
+        }
+    }
+
     private static void assertCorrupted(StoredVersion stored) {
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> VersionRestorer.restore(stored));
     }
 
     private static HeadContent content() {
-        byte[] frame = DocCodec.full(LATEST);
+        byte[] frame = new DocCodec().full(LATEST);
         return new HeadContent(new HeadDoc(1, "a", Hashes.document(LATEST), LATEST.length, frame.length), frame);
     }
 

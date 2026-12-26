@@ -20,6 +20,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.PGConnection;
 
@@ -157,6 +159,88 @@ class PostgresTransactionTest {
         assertThat(naite.versions(bundle)).hasSize(1);
     }
 
+    /** Round trips decide how many versions per second a server can save. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void savesInTwoRoundTrips(boolean retention) throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1", "b", "1", "c", "1"));
+        List<String> calls = new ArrayList<>();
+        try (Connection connection = DATABASE.dataSource().getConnection()) {
+            int backend = connection.unwrap(PGConnection.class).getBackendPID();
+            Connection watched = proxy(Connection.class, (method, args) -> {
+                if (method.getName().equals("prepareStatement")) {
+                    calls.add("statement");
+                }
+                if (method.getName().equals("commit")) {
+                    calls.add("commit while " + currentStateOf(backend));
+                }
+                return method.getName().equals("close") ? null : method.invoke(connection, args);
+            });
+            Naite.Builder builder = Naite.jdbc(proxy(DataSource.class, (method, args) -> watched));
+            if (retention) {
+                builder.retention(Retention.keepLast(2));
+            }
+            builder.build().save(bundle, 1, Map.of("a", "1", "b", "2", "d", "1"));
+        }
+        // Nothing is left to do for the last call, so it does not reach the database.
+        assertThat(calls).containsExactly("statement", "statement", "commit while idle");
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1", "b", "1", "c", "1"));
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "1", "b", "2", "d", "1"));
+    }
+
+    @Test
+    void savesNothingWhenTheLastStatementFails() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        TestDatabase guarded = new TestDatabase();
+        guarded.beforeAll(null);
+        try {
+            Naite.createSchema(guarded.dataSource());
+            guarded.execute("ALTER TABLE naite_history ADD CHECK (version < 2)");
+            Naite naite = Naite.jdbc(guarded.dataSource()).build();
+            naite.save(bundle, 0, Map.of("a", "1"));
+            naite.save(bundle, 1, Map.of("a", "2"));
+
+            assertThatExceptionOfType(StorageException.class)
+                    .isThrownBy(() -> naite.save(bundle, 2, Map.of("a", "3", "b", "3")));
+            assertThat(naite.latest(bundle).orElseThrow().version()).isEqualTo(2);
+            assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "2"));
+            assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1"));
+        } finally {
+            guarded.afterAll(null);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "preferQueryMode, simple",
+        "preferQueryMode, extendedForPrepared",
+        "prepareThreshold, 1",
+        "prepareThreshold, 0",
+        "autosave, always",
+        "binaryTransfer, false"
+    })
+    void worksWithOtherDriverSettings(String property, String value) {
+        HikariConfig config = new HikariConfig();
+        DATABASE.dataSource().copyStateTo(config);
+        config.setPoolName(null);
+        config.setMaximumPoolSize(1);
+        config.addDataSourceProperty(property, value);
+        config.addDataSourceProperty("cleanupSavepoints", "true");
+        try (HikariDataSource pool = new HikariDataSource(config)) {
+            Naite naite = Naite.jdbc(pool).retention(Retention.keepLast(5)).build();
+            for (int version = 0; version < 8; version++) {
+                naite.save(bundle, version, Map.of("a", "글 " + version, "key-" + version, "\\ ' \" {,}"));
+            }
+            assertThatExceptionOfType(VersionConflictException.class)
+                    .isThrownBy(() -> naite.save(bundle, 3, Map.of()));
+            assertThat(naite.versions(bundle)).hasSize(5);
+            for (int version = 4; version <= 8; version++) {
+                assertThat(naite.read(bundle, version).documents())
+                        .isEqualTo(Map.of("a", "글 " + (version - 1), "key-" + (version - 1), "\\ ' \" {,}"));
+            }
+        }
+    }
+
     /** Always hands out the same connection and ignores that it was closed. */
     private static DataSource poolThatResetsNothing(Connection connection) {
         Connection unclosed = proxy(Connection.class, (method, args) ->
@@ -176,6 +260,14 @@ class PostgresTransactionTest {
                 throw e.getCause();
             }
         }));
+    }
+
+    private static String currentStateOf(int backend) {
+        try {
+            return stateOf(backend);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String stateOf(int backend) throws SQLException {

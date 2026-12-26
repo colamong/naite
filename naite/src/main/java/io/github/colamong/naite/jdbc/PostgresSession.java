@@ -5,20 +5,18 @@ import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.internal.Expiry;
+import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
 import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.WriteSession;
-import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -36,11 +34,24 @@ final class PostgresSession implements WriteSession {
              WHERE name = ?
                FOR UPDATE""";
 
+    /**
+     * The latest documents, with the content of those that will be replaced.
+     * A statement of its own: joined with the lock, it could see the documents from before the wait.
+     */
     private static final String DOCS = """
-            SELECT doc_id, doc_key, content_hash, content_size, octet_length(content) AS stored_size
+            SELECT doc_id, doc_key, content_hash, content_size, octet_length(content) AS stored_size,
+                   CASE WHEN (? OR hint.key IS NOT NULL) AND hint.hash IS DISTINCT FROM content_hash
+                        THEN content END AS content
               FROM naite_head
-             WHERE bundle_id = ?
+              LEFT JOIN unnest(?::text[], ?::bytea[]) AS hint (key, hash) ON hint.key = doc_key
+             WHERE bundle_id = (SELECT id FROM naite_bundle WHERE name = ?)
              ORDER BY doc_id""";
+
+    /** Both statements travel to the database and back once. */
+    private static final String LOCK_AND_DOCS = LOCK + ";" + DOCS;
+
+    /** With more documents than this, one more round trip costs less than joining the hint could. */
+    private static final int MAX_HINTS = 256;
 
     private static final String CONTENTS =
             "SELECT doc_id, content FROM naite_head WHERE bundle_id = ? AND doc_id = ANY (?)";
@@ -54,24 +65,30 @@ final class PostgresSession implements WriteSession {
 
     private static final String CURRENT_VERSION = "SELECT head_version FROM naite_bundle WHERE name = ?";
 
-    private static final String UPDATE_BUNDLE = """
-            UPDATE naite_bundle
-               SET head_version = ?, head_created_at = ?, head_hash = ?, head_author = ?, head_message = ?,
-                   next_doc_id = ?, undo_count = ?, undo_bytes = ?
-             WHERE id = ?""";
+    private static final String INSERT_DOCS = """
+            INSERT INTO naite_head (bundle_id, doc_id, doc_key, content_hash, content_size, content)
+            SELECT ?::bigint, * FROM unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[])""";
 
-    private static final String INSERT_HISTORY = """
+    /** Everything one new version changes, except for the first version. */
+    private static final String REPLACE_HEAD = """
+            WITH bundle AS (
+                UPDATE naite_bundle
+                   SET head_version = ?, head_created_at = ?, head_hash = ?, head_author = ?, head_message = ?,
+                       next_doc_id = ?, undo_count = ?, undo_bytes = ?
+                 WHERE id = ?
+            ), removed AS (
+                DELETE FROM naite_head WHERE bundle_id = ? AND doc_id = ANY (?)
+            ), changed AS (
+                UPDATE naite_head
+                   SET content_hash = doc.hash, content_size = doc.size, content = doc.content
+                  FROM unnest(?::int[], ?::bytea[], ?::int[], ?::bytea[]) AS doc (id, hash, size, content)
+                 WHERE bundle_id = ? AND doc_id = doc.id
+            ), added AS (
+            """ + INSERT_DOCS + """
+
+            )
             INSERT INTO naite_history (bundle_id, version, created_at, state_hash, author, message, keyframe, payload)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)""";
-
-    private static final String INSERT_DOC = """
-            INSERT INTO naite_head (content_hash, content_size, content, bundle_id, doc_id, doc_key)
-            VALUES (?, ?, ?, ?, ?, ?)""";
-
-    private static final String UPDATE_DOC = """
-            UPDATE naite_head SET content_hash = ?, content_size = ?, content = ? WHERE bundle_id = ? AND doc_id = ?""";
-
-    private static final String DELETE_DOCS = "DELETE FROM naite_head WHERE bundle_id = ? AND doc_id = ANY (?)";
 
     /** Versions and times grow together, so everything to delete is older than the first version to keep. */
     private static final String PRUNE = """
@@ -83,40 +100,100 @@ final class PostgresSession implements WriteSession {
 
     private final Connection connection;
     private final String bundle;
+    private final boolean commits;
     private Long id;
-    private Head head;
+    private Head head = Head.NEW;
+    private final List<HeadDoc> docs = new ArrayList<>();
+    /** The content that came with the lock, by document id. */
+    private final Map<Integer, byte[]> hinted = new HashMap<>();
 
-    private PostgresSession(Connection connection, String bundle, Long id, Head head) {
+    /** @param commits whether the last statement ends the transaction */
+    private PostgresSession(Connection connection, String bundle, boolean commits) {
         this.connection = connection;
         this.bundle = bundle;
-        this.id = id;
-        this.head = head;
+        this.commits = commits;
     }
 
     /** Starts a bundle. It is inserted by {@link #apply}, which fails if someone else was faster. */
     static PostgresSession create(Connection connection, String bundle) throws SQLException {
         refuseSerializable(connection.getTransactionIsolation() == Connection.TRANSACTION_SERIALIZABLE);
-        return new PostgresSession(connection, bundle, null, Head.NEW);
+        return new PostgresSession(connection, bundle, false);
     }
 
-    /** Waits for other writers and returns nothing if the bundle does not exist. */
-    static Optional<PostgresSession> lock(Connection connection, String bundle) throws SQLException {
+    /** Waits for other writers, then prunes. Returns 0 if the bundle does not exist. */
+    static int prune(Connection connection, String bundle, Retention retention, Instant now) throws SQLException {
+        PostgresSession session = new PostgresSession(connection, bundle, false);
         try (PreparedStatement statement = connection.prepareStatement(LOCK)) {
             statement.setString(1, bundle);
             try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) {
+                if (!session.readHead(result)) {
+                    return 0;
+                }
+            }
+        }
+        try (PreparedStatement statement = connection.prepareStatement(PRUNE)) {
+            session.addPrune(new Parameters(statement), session.head.version(), retention, now);
+            return statement.executeUpdate();
+        }
+    }
+
+    /** Waits for other writers and returns nothing if the bundle does not exist. */
+    static Optional<PostgresSession> lock(Connection connection, String bundle, ContentHint hint, boolean commits)
+            throws SQLException {
+        PostgresSession session = new PostgresSession(connection, bundle, commits);
+        boolean usesHint = hint.hashes().size() <= MAX_HINTS;
+        Map<String, byte[]> hashes = usesHint ? hint.hashes() : Map.of();
+        List<String> keys = List.copyOf(hashes.keySet());
+        try (PreparedStatement statement = connection.prepareStatement(LOCK_AND_DOCS)) {
+            Parameters parameters = new Parameters(statement);
+            parameters.add(bundle);
+            parameters.add(usesHint && hint.whole());
+            parameters.addTexts(keys);
+            parameters.addBytes(keys.stream().map(hashes::get));
+            parameters.add(bundle);
+            statement.execute();
+            try (ResultSet result = statement.getResultSet()) {
+                if (!session.readHead(result)) {
                     return Optional.empty();
                 }
-                refuseSerializable(result.getBoolean("serializable"));
-                Head head = new Head(
-                        result.getLong("head_version"),
-                        PostgresStorage.instant(result, "head_created_at"),
-                        result.getBytes("head_hash"),
-                        PostgresStorage.commit(result, "head_author", "head_message"),
-                        result.getInt("next_doc_id"),
-                        result.getInt("undo_count"),
-                        result.getLong("undo_bytes"));
-                return Optional.of(new PostgresSession(connection, bundle, result.getLong("id"), head));
+            }
+            statement.getMoreResults();
+            try (ResultSet result = statement.getResultSet()) {
+                session.readDocs(result);
+            }
+            return Optional.of(session);
+        }
+    }
+
+    private boolean readHead(ResultSet result) throws SQLException {
+        if (!result.next()) {
+            return false;
+        }
+        refuseSerializable(result.getBoolean("serializable"));
+        id = result.getLong("id");
+        head = new Head(
+                result.getLong("head_version"),
+                PostgresStorage.instant(result, "head_created_at"),
+                result.getBytes("head_hash"),
+                PostgresStorage.commit(result, "head_author", "head_message"),
+                result.getInt("next_doc_id"),
+                result.getInt("undo_count"),
+                result.getLong("undo_bytes"));
+        return true;
+    }
+
+    private void readDocs(ResultSet result) throws SQLException {
+        while (result.next()) {
+            HeadDoc doc = new HeadDoc(
+                    result.getInt("doc_id"),
+                    result.getString("doc_key"),
+                    result.getBytes("content_hash"),
+                    result.getInt("content_size"),
+                    result.getInt("stored_size"));
+            docs.add(doc);
+            byte[] content = result.getBytes("content");
+            if (content != null) {
+                hinted.put(doc.id(), content);
             }
         }
     }
@@ -133,40 +210,23 @@ final class PostgresSession implements WriteSession {
         return head;
     }
 
-    /** A statement of its own: joined with the lock, it could see the documents from before the wait. */
     @Override
     public List<HeadDoc> docs() {
-        if (id == null) {
-            return List.of();
-        }
-        try (PreparedStatement statement = connection.prepareStatement(DOCS)) {
-            statement.setLong(1, id);
-            List<HeadDoc> docs = new ArrayList<>();
-            try (ResultSet result = statement.executeQuery()) {
-                while (result.next()) {
-                    docs.add(new HeadDoc(
-                            result.getInt("doc_id"),
-                            result.getString("doc_key"),
-                            result.getBytes("content_hash"),
-                            result.getInt("content_size"),
-                            result.getInt("stored_size")));
-                }
-            }
-            return docs;
-        } catch (SQLException e) {
-            throw new StorageException("cannot read the latest documents", e);
-        }
+        return docs;
     }
 
     @Override
     public Map<Integer, byte[]> contents(Collection<Integer> docIds) {
-        Map<Integer, byte[]> contents = new HashMap<>();
-        if (docIds.isEmpty()) {
+        Map<Integer, byte[]> contents = new HashMap<>(hinted);
+        List<Integer> missing =
+                docIds.stream().filter(docId -> !hinted.containsKey(docId)).toList();
+        if (missing.isEmpty()) {
             return contents;
         }
         try (PreparedStatement statement = connection.prepareStatement(CONTENTS)) {
-            statement.setLong(1, id);
-            statement.setArray(2, integers(docIds));
+            Parameters parameters = new Parameters(statement);
+            parameters.add(id);
+            parameters.addIntegers(missing.stream());
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     contents.put(result.getInt("doc_id"), result.getBytes("content"));
@@ -179,30 +239,31 @@ final class PostgresSession implements WriteSession {
     }
 
     @Override
-    public void apply(HeadUpdate update) {
+    public void apply(HeadUpdate update, Optional<Retention> retention, Instant now) {
         try {
             if (id == null) {
-                id = createBundle(update.head());
+                createBundle(update); // Its only version is the latest, so there is nothing to prune.
             } else {
-                updateBundle(update.head());
+                replaceHead(update, retention, now);
             }
-            if (update.superseded().isPresent()) {
-                insertHistory(update.superseded().get());
-            }
-            deleteDocs(update.removals());
-            int firstNewId = head.nextDocId();
-            writeDocs(update.upserts().stream().filter(doc -> doc.doc().id() >= firstNewId).toList(), INSERT_DOC, true);
-            writeDocs(update.upserts().stream().filter(doc -> doc.doc().id() < firstNewId).toList(), UPDATE_DOC, false);
-            head = update.head();
         } catch (SQLException e) {
             throw new StorageException("cannot write the new version", e);
         }
     }
 
-    private long createBundle(Head next) throws SQLException {
+    private void createBundle(HeadUpdate update) throws SQLException {
+        long newId = insertBundle(update.head());
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_DOCS)) {
+            addInserts(new Parameters(statement), newId, update.upserts());
+            statement.executeUpdate();
+        }
+    }
+
+    private long insertBundle(Head next) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(CREATE_BUNDLE)) {
-            setHead(statement, next);
-            statement.setString(9, bundle);
+            Parameters parameters = new Parameters(statement);
+            addHead(parameters, next);
+            parameters.add(bundle);
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
                     return result.getLong("id");
@@ -224,95 +285,78 @@ final class PostgresSession implements WriteSession {
         }
     }
 
-    private void updateBundle(Head next) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(UPDATE_BUNDLE)) {
-            setHead(statement, next);
-            statement.setLong(9, id);
-            statement.executeUpdate();
-        }
-    }
-
-    private static void setHead(PreparedStatement statement, Head next) throws SQLException {
-        statement.setLong(1, next.version());
-        statement.setObject(2, timestamp(next.createdAt()));
-        statement.setBytes(3, next.stateHash());
-        setCommit(statement, 4, next.commit());
-        statement.setInt(6, next.nextDocId());
-        statement.setInt(7, next.undoCount());
-        statement.setLong(8, next.undoBytes());
-    }
-
-    private void insertHistory(HistoryRow row) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(INSERT_HISTORY)) {
-            statement.setLong(1, id);
-            statement.setLong(2, row.version());
-            statement.setObject(3, timestamp(row.createdAt()));
-            statement.setBytes(4, row.stateHash());
-            setCommit(statement, 5, row.commit());
-            statement.setBoolean(7, row.keyframe());
-            statement.setBytes(8, row.payload());
-            statement.executeUpdate();
-        }
-    }
-
-    private void deleteDocs(List<Integer> docIds) throws SQLException {
-        if (docIds.isEmpty()) {
-            return;
-        }
-        try (PreparedStatement statement = connection.prepareStatement(DELETE_DOCS)) {
-            statement.setLong(1, id);
-            statement.setArray(2, integers(docIds));
-            statement.executeUpdate();
-        }
-    }
-
-    private void writeDocs(List<HeadContent> docs, String sql, boolean withKey) throws SQLException {
-        if (docs.isEmpty()) {
-            return;
-        }
+    /** Sends the new version, the pruning and the commit together. If one of them fails, none takes effect. */
+    private void replaceHead(HeadUpdate update, Optional<Retention> retention, Instant now) throws SQLException {
+        String sql = REPLACE_HEAD + (retention.isPresent() ? ";" + PRUNE : "") + (commits ? ";COMMIT" : "");
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            for (HeadContent doc : docs) {
-                statement.setBytes(1, doc.doc().hash());
-                statement.setInt(2, doc.doc().size());
-                statement.setBytes(3, doc.content());
-                statement.setLong(4, id);
-                statement.setInt(5, doc.doc().id());
-                if (withKey) {
-                    statement.setString(6, doc.doc().key());
-                }
-                statement.addBatch();
+            Parameters parameters = new Parameters(statement);
+            addHead(parameters, update.head());
+            parameters.add(id);
+
+            parameters.add(id);
+            parameters.addIntegers(update.removals().stream());
+
+            List<HeadContent> changed = update.upserts().stream()
+                    .filter(content -> content.doc().id() < head.nextDocId())
+                    .toList();
+            parameters.addIntegers(changed.stream().map(content -> content.doc().id()));
+            addContents(parameters, changed);
+            parameters.add(id);
+
+            List<HeadContent> added = update.upserts().stream()
+                    .filter(content -> content.doc().id() >= head.nextDocId())
+                    .toList();
+            addInserts(parameters, id, added);
+
+            HistoryRow row = update.superseded().orElseThrow();
+            parameters.add(id);
+            parameters.add(row.version());
+            parameters.add(row.createdAt());
+            parameters.add(row.stateHash());
+            addCommit(parameters, row.commit());
+            parameters.add(row.keyframe());
+            parameters.add(row.payload());
+
+            if (retention.isPresent()) {
+                addPrune(parameters, update.head().version(), retention.get(), now);
             }
-            statement.executeBatch();
+            statement.execute();
         }
     }
 
-    @Override
-    public int prune(Retention retention, Instant now) {
-        long latest = head.version();
-        long firstKeptByCount =
-                retention.count().isPresent() ? latest - retention.count().getAsInt() + 1 : 0;
-        try (PreparedStatement statement = connection.prepareStatement(PRUNE)) {
-            statement.setLong(1, id);
-            statement.setLong(2, firstKeptByCount);
-            statement.setLong(3, id);
-            statement.setObject(4, timestamp(Expiry.oldestKept(retention, now)));
-            statement.setLong(5, latest);
-            return statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new StorageException("cannot prune the bundle", e);
-        }
+    private static void addInserts(Parameters parameters, long bundleId, List<HeadContent> docs) throws SQLException {
+        parameters.add(bundleId);
+        parameters.addIntegers(docs.stream().map(content -> content.doc().id()));
+        parameters.addTexts(docs.stream().map(content -> content.doc().key()).toList());
+        addContents(parameters, docs);
     }
 
-    private Array integers(Collection<Integer> values) throws SQLException {
-        return connection.createArrayOf("integer", values.toArray());
+    private static void addContents(Parameters parameters, List<HeadContent> docs) throws SQLException {
+        parameters.addBytes(docs.stream().map(content -> content.doc().hash()));
+        parameters.addIntegers(docs.stream().map(content -> content.doc().size()));
+        parameters.addBytes(docs.stream().map(HeadContent::content));
     }
 
-    private static void setCommit(PreparedStatement statement, int index, Commit commit) throws SQLException {
-        statement.setString(index, commit.author().orElse(null));
-        statement.setString(index + 1, commit.message().orElse(null));
+    private static void addHead(Parameters parameters, Head next) throws SQLException {
+        parameters.add(next.version());
+        parameters.add(next.createdAt());
+        parameters.add(next.stateHash());
+        addCommit(parameters, next.commit());
+        parameters.add(next.nextDocId());
+        parameters.add(next.undoCount());
+        parameters.add(next.undoBytes());
     }
 
-    private static OffsetDateTime timestamp(Instant instant) {
-        return instant.atOffset(ZoneOffset.UTC);
+    private static void addCommit(Parameters parameters, Commit commit) throws SQLException {
+        parameters.add(commit.author().orElse(null));
+        parameters.add(commit.message().orElse(null));
+    }
+
+    private void addPrune(Parameters parameters, long latest, Retention retention, Instant now) throws SQLException {
+        parameters.add(id);
+        parameters.add(retention.count().isPresent() ? latest - retention.count().getAsInt() + 1 : 0L);
+        parameters.add(id);
+        parameters.add(Expiry.oldestKept(retention, now));
+        parameters.add(latest);
     }
 }

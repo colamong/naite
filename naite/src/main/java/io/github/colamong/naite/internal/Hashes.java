@@ -19,7 +19,14 @@ public final class Hashes {
     private Hashes() {}
 
     public static byte[] document(byte[] utf8) {
-        return sha256().digest(utf8);
+        return document(utf8, utf8.length);
+    }
+
+    /** Hashes the first {@code length} bytes. */
+    static byte[] document(byte[] utf8, int length) {
+        MessageDigest digest = sha256();
+        digest.update(utf8, 0, length);
+        return digest.digest();
     }
 
     /** Hashes keys and document hashes, so unchanged documents need not be read. */

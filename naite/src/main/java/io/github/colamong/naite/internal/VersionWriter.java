@@ -2,6 +2,7 @@ package io.github.colamong.naite.internal;
 
 import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.CorruptedVersionException;
+import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -18,51 +19,58 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /** Adds one version: the new documents go to the head, and the way back goes to the history. */
 public final class VersionWriter {
 
-    static final int MAX_DELTAS_PER_KEYFRAME = 128;
+    private static final int MAX_DELTAS_PER_KEYFRAME = 128;
+
+    /** How often a read may expand as much text as the whole bundle holds before it gets a keyframe. */
+    private static final int MAX_EXPANSIONS_PER_KEYFRAME = 36;
 
     private final WriteSession session;
+    private final DocCodec codec;
     private final Head head;
     private final Map<String, HeadDoc> docs = new LinkedHashMap<>();
 
-    private VersionWriter(WriteSession session) {
+    private VersionWriter(WriteSession session, DocCodec codec) {
         this.session = session;
+        this.codec = codec;
         this.head = session.head();
         session.docs().forEach(doc -> docs.put(doc.key(), doc));
     }
 
-    /** Saves {@code state} as the whole bundle and returns the new version. */
-    public static long replace(WriteSession session, Map<String, byte[]> state, Commit commit, Instant now) {
-        VersionWriter writer = new VersionWriter(session);
-        List<String> removals =
-                writer.docs.keySet().stream().filter(key -> !state.containsKey(key)).toList();
-        return writer.save(state, removals, commit, now);
+    /** Saves {@code edit} as a new version, prunes the bundle, and returns the version. */
+    public static long save(
+            WriteSession session, Edit edit, Commit commit, Optional<Retention> retention, Instant now) {
+        try (DocCodec codec = new DocCodec()) {
+            return new VersionWriter(session, codec).save(edit, commit, retention, now);
+        }
     }
 
-    /** Saves the latest state with some documents written and others removed, and returns the new version. */
-    public static long change(
-            WriteSession session, Map<String, byte[]> puts, Set<String> removals, Commit commit, Instant now) {
-        VersionWriter writer = new VersionWriter(session);
-        for (String key : removals) {
-            if (!writer.docs.containsKey(key)) {
+    private Collection<String> removals(Edit edit) {
+        if (edit.whole()) {
+            return docs.keySet().stream()
+                    .filter(key -> !edit.puts().containsKey(key))
+                    .toList();
+        }
+        for (String key : edit.removals()) {
+            if (!docs.containsKey(key)) {
                 throw new IllegalArgumentException("cannot remove a document that does not exist: " + key);
             }
         }
-        return writer.save(puts, removals, commit, now);
+        return edit.removals();
     }
 
-    private long save(Map<String, byte[]> puts, Collection<String> removals, Commit commit, Instant now) {
+    private long save(Edit edit, Commit commit, Optional<Retention> retention, Instant now) {
+        Collection<String> removals = removals(edit);
         Map<String, byte[]> hashes = new HashMap<>();
         docs.forEach((key, doc) -> hashes.put(key, doc.hash()));
         hashes.keySet().removeAll(removals);
 
         Map<String, byte[]> written = new LinkedHashMap<>();
-        puts.forEach((key, raw) -> {
-            byte[] hash = Hashes.document(raw);
+        edit.puts().forEach((key, raw) -> {
+            byte[] hash = edit.hashes().get(key);
             if (!Arrays.equals(hash, hashes.put(key, hash))) {
                 written.put(key, raw);
             }
@@ -81,12 +89,12 @@ public final class VersionWriter {
                 nextDocId = Math.incrementExact(nextDocId);
                 added.add(id);
             }
-            byte[] content = DocCodec.full(raw);
+            byte[] content = codec.full(raw);
             upserts.add(new HeadContent(new HeadDoc(id, key, hashes.get(key), raw.length, content.length), content));
         }
 
         boolean first = head.version() == 0;
-        boolean keyframe = !first && needsKeyframe();
+        boolean keyframe = !first && needsKeyframe(written, removals);
         Optional<HistoryRow> superseded = first
                 ? Optional.empty()
                 : Optional.of(new HistoryRow(
@@ -105,8 +113,8 @@ public final class VersionWriter {
                 nextDocId,
                 delta ? head.undoCount() + 1 : 0,
                 delta ? head.undoBytes() + superseded.orElseThrow().payload().length : 0);
-        session.apply(new HeadUpdate(
-                next, upserts, removals.stream().map(key -> docs.get(key).id()).toList(), superseded));
+        List<Integer> removedIds = removals.stream().map(key -> docs.get(key).id()).toList();
+        session.apply(new HeadUpdate(next, upserts, removedIds, superseded), retention, now);
         return next.version();
     }
 
@@ -125,10 +133,19 @@ public final class VersionWriter {
         }
     }
 
-    /** Bounds both the rows and the bytes that reading an old version takes. */
-    private boolean needsKeyframe() {
-        long latestBytes = docs.values().stream().mapToLong(HeadDoc::storedSize).sum();
-        return head.undoCount() >= MAX_DELTAS_PER_KEYFRAME || head.undoBytes() > latestBytes;
+    /** Bounds the rows, the bytes and the expanded text that reading an old version takes. */
+    private boolean needsKeyframe(Map<String, byte[]> written, Collection<String> removals) {
+        long storedBytes = docs.values().stream().mapToLong(HeadDoc::storedSize).sum();
+        long textBytes = docs.values().stream().mapToLong(HeadDoc::size).sum();
+        // Assumes that the versions since the last keyframe changed as much as this one.
+        long expandedBytes = head.undoCount()
+                * docs.values().stream()
+                        .filter(doc -> written.containsKey(doc.key()) || removals.contains(doc.key()))
+                        .mapToLong(HeadDoc::size)
+                        .sum();
+        return head.undoCount() >= MAX_DELTAS_PER_KEYFRAME
+                || head.undoBytes() > storedBytes
+                || textBytes > 0 && expandedBytes >= MAX_EXPANSIONS_PER_KEYFRAME * textBytes;
     }
 
     private Instant notBeforeHead(Instant now) {
@@ -159,12 +176,12 @@ public final class VersionWriter {
             byte[] content = contents.get(doc.id());
             byte[] raw = expandVerified(doc, content);
             byte[] newer = written.get(doc.key());
-            byte[] delta = newer == null ? null : DocCodec.delta(newer, raw);
+            byte[] delta = newer == null ? null : codec.delta(newer, raw);
             if (delta == null || delta.length >= content.length) {
                 entries.add(whole(doc, content));
             } else {
                 // From here on the old text exists only as this delta.
-                if (!Arrays.equals(raw, DocCodec.expandDelta(newer, delta, raw.length))) {
+                if (!Arrays.equals(raw, codec.expandDelta(newer, delta, raw.length))) {
                     throw new CorruptedVersionException("a new delta does not rebuild the document it replaces");
                 }
                 entries.add(new UndoPayload.Entry.Delta(doc.id(), raw.length, delta));
@@ -178,11 +195,11 @@ public final class VersionWriter {
         return new UndoPayload.Entry.Full(doc.id(), doc.key(), doc.size(), content);
     }
 
-    private static byte[] expandVerified(HeadDoc doc, byte[] content) {
+    private byte[] expandVerified(HeadDoc doc, byte[] content) {
         if (content == null) {
             throw new CorruptedVersionException("the content of a stored document is missing");
         }
-        byte[] raw = DocCodec.expandFull(content, doc.size());
+        byte[] raw = codec.expandFull(content, doc.size());
         if (!Arrays.equals(doc.hash(), Hashes.document(raw))) {
             throw new CorruptedVersionException("a stored document does not match its hash");
         }

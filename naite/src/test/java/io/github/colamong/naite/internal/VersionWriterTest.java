@@ -7,11 +7,13 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.memory.InMemoryStorage;
+import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,10 +32,20 @@ class VersionWriterTest {
     void writesAKeyframeAfter128Deltas() {
         String text = new String(DocCodecTest.prose(50_000), UTF_8);
         for (long version = 0; version < 260; version++) {
-            naite.save(BUNDLE, version, Map.of("a", text + version));
+            naite.save(BUNDLE, version, Map.of("large", text, "small", "x".repeat(1000) + version));
         }
 
         assertThat(keyframes(260)).containsExactly(129L, 258L);
+    }
+
+    @Test
+    void writesAKeyframeSoonerWhenEveryStepExpandsTheWholeBundle() {
+        String text = new String(DocCodecTest.prose(50_000), UTF_8);
+        for (long version = 0; version < 80; version++) {
+            naite.save(BUNDLE, version, Map.of("a", text + version));
+        }
+
+        assertThat(keyframes(80)).containsExactly(37L, 74L);
     }
 
     @Test
@@ -90,11 +102,12 @@ class VersionWriterTest {
                 .filter(content -> content.doc().key().equals(key))
                 .findFirst()
                 .orElseThrow();
-        byte[] damaged = DocCodec.full("y".repeat(999).concat("!").getBytes(UTF_8));
-        storage.write(BUNDLE, latest.head().version(), session -> {
+        byte[] damaged = new DocCodec().full("y".repeat(999).concat("!").getBytes(UTF_8));
+        storage.write(BUNDLE, latest.head().version(), new ContentHint(Map.of(), false), session -> {
             Head head = session.head();
-            session.apply(new HeadUpdate(
-                    head, List.of(new HeadContent(victim.doc(), damaged)), List.of(), Optional.empty()));
+            HeadUpdate update = new HeadUpdate(
+                    head, List.of(new HeadContent(victim.doc(), damaged)), List.of(), Optional.empty());
+            session.apply(update, Optional.empty(), Instant.EPOCH);
             return null;
         });
     }

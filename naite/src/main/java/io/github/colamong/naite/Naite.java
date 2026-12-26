@@ -1,6 +1,7 @@
 package io.github.colamong.naite;
 
 import io.github.colamong.naite.internal.Differ;
+import io.github.colamong.naite.internal.Edit;
 import io.github.colamong.naite.internal.Limits;
 import io.github.colamong.naite.internal.VersionRestorer;
 import io.github.colamong.naite.internal.VersionWriter;
@@ -8,16 +9,13 @@ import io.github.colamong.naite.jdbc.PostgresSchema;
 import io.github.colamong.naite.jdbc.PostgresStorage;
 import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.BundleStorage;
-import io.github.colamong.naite.spi.WriteSession;
 import java.sql.Connection;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.function.BiFunction;
 import javax.sql.DataSource;
 
 /**
@@ -78,9 +76,7 @@ public final class Naite {
         if (state == null) {
             throw new IllegalArgumentException("state must not be null");
         }
-        Map<String, byte[]> encoded = encode(state);
-        return write(bundle, expectedVersion, commit, (session, now) ->
-                VersionWriter.replace(session, encoded, commit, now));
+        return write(bundle, expectedVersion, Edit.replace(encode(state)), commit);
     }
 
     /** Same as {@link #save(String, long, Changes, Commit)} without an author or a message. */
@@ -99,9 +95,7 @@ public final class Naite {
         if (changes == null) {
             throw new IllegalArgumentException("changes must not be null");
         }
-        Map<String, byte[]> encoded = encode(changes.puts());
-        return write(bundle, expectedVersion, commit, (session, now) ->
-                VersionWriter.change(session, encoded, changes.removals(), commit, now));
+        return write(bundle, expectedVersion, Edit.change(encode(changes.puts()), changes.removals()), commit);
     }
 
     /** Reads the latest version, or nothing if the bundle does not exist. */
@@ -183,19 +177,14 @@ public final class Naite {
         return new Naite(storage.on(connection), clock, retention);
     }
 
-    private long write(
-            String bundle, long expectedVersion, Commit commit, BiFunction<WriteSession, Instant, Long> work) {
+    private long write(String bundle, long expectedVersion, Edit edit, Commit commit) {
         Limits.bundleName(bundle);
         Limits.commit(commit);
         if (expectedVersion < 0) {
             throw new IllegalArgumentException("expected version must not be negative");
         }
-        return storage.write(bundle, expectedVersion, session -> {
-            Instant now = clock.instant();
-            long version = work.apply(session, now);
-            retention.ifPresent(policy -> session.prune(policy, now));
-            return version;
-        });
+        return storage.write(bundle, expectedVersion, edit.hint(), session ->
+                VersionWriter.save(session, edit, commit, retention, clock.instant()));
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {

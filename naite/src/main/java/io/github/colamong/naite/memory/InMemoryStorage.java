@@ -6,6 +6,7 @@ import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.internal.Expiry;
 import io.github.colamong.naite.spi.BundleStorage;
+import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -36,7 +37,8 @@ public final class InMemoryStorage implements BundleStorage {
     private final Map<String, Bundle> bundles = new ConcurrentHashMap<>();
 
     @Override
-    public synchronized <R> R write(String bundle, long expectedVersion, Function<WriteSession, R> work) {
+    public synchronized <R> R write(
+            String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, R> work) {
         Bundle current = bundles.getOrDefault(bundle, new Bundle(Head.NEW, Map.of(), new TreeMap<>()));
         if (current.head().version() != expectedVersion) {
             throw new VersionConflictException(bundle, expectedVersion, current.head().version());
@@ -128,17 +130,17 @@ public final class InMemoryStorage implements BundleStorage {
         }
 
         @Override
-        public void apply(HeadUpdate update) {
+        public void apply(HeadUpdate update, Optional<Retention> retention, Instant now) {
             Map<Integer, HeadContent> docs = new TreeMap<>(bundle.docs());
             update.removals().forEach(docs::remove);
             update.upserts().forEach(content -> docs.put(content.doc().id(), content));
             NavigableMap<Long, HistoryRow> history = new TreeMap<>(bundle.history());
             update.superseded().ifPresent(row -> history.put(row.version(), row));
             bundle = new Bundle(update.head(), docs, history);
+            retention.ifPresent(policy -> prune(policy, now));
         }
 
-        @Override
-        public int prune(Retention retention, Instant now) {
+        private int prune(Retention retention, Instant now) {
             Instant oldestKept = Expiry.oldestKept(retention, now);
             long lastTooMany =
                     retention.count().isPresent() ? head().version() - retention.count().getAsInt() : 0;

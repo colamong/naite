@@ -15,12 +15,23 @@ interface Transactions {
     /** Runs work that must take effect as a whole. */
     <R> R write(Work<R> work) throws SQLException;
 
+    /**
+     * Whether {@link #write} commits. If so, the work may commit together with its last statement, which saves a
+     * round trip: the driver sends nothing for a commit when no transaction is open.
+     */
+    boolean commits();
+
     /** Runs a single query. */
     <R> R read(Work<R> work) throws SQLException;
 
     /** Takes a connection for each call and gives it back as it was. */
     static Transactions owned(DataSource dataSource) {
         return new Transactions() {
+            @Override
+            public boolean commits() {
+                return true;
+            }
+
             @Override
             public <R> R write(Work<R> work) throws SQLException {
                 try (Connection connection = dataSource.getConnection()) {
@@ -58,6 +69,11 @@ interface Transactions {
     /** Uses the caller's connection and leaves its transaction alone. */
     static Transactions joined(Connection connection) {
         return new Transactions() {
+            @Override
+            public boolean commits() {
+                return false;
+            }
+
             @Override
             public <R> R write(Work<R> work) throws SQLException {
                 if (connection.getAutoCommit()) {

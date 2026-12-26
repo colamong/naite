@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** One write to a locked bundle. */
 public interface WriteSession {
@@ -18,7 +19,9 @@ public interface WriteSession {
     /** The compressed content of the given documents by document id. */
     Map<Integer, byte[]> contents(Collection<Integer> docIds);
 
-    void apply(HeadUpdate update);
-
-    int prune(Retention retention, Instant now);
+    /**
+     * Writes the new version, then removes the versions that {@code retention} does not keep.
+     * This is the last call of a write, so a storage may make the changes visible right away.
+     */
+    void apply(HeadUpdate update, Optional<Retention> retention, Instant now);
 }

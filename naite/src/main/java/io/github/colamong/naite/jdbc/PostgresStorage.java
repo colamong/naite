@@ -6,6 +6,7 @@ import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.spi.BundleStorage;
+import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -35,28 +36,34 @@ public final class PostgresStorage implements BundleStorage {
     private static final char DOCUMENT = 'd';
     private static final char HISTORY = 'h';
 
+    private static final String BUNDLE = "WITH bundle AS MATERIALIZED (SELECT * FROM naite_bundle WHERE name = ?)";
+
+    private static final String HEAD_ROWS = """
+
+            SELECT 'b' AS kind, head_version AS number, head_hash AS hash, NULL::bytea AS content,
+                   NULL AS doc_key, next_doc_id AS size, head_created_at AS created_at, head_author AS author,
+                   head_message AS message, undo_count, undo_bytes, NULL::boolean AS keyframe
+              FROM bundle
+            UNION ALL
+            SELECT 'd', doc_id, content_hash, content, doc_key, content_size, NULL, NULL, NULL, NULL, NULL, NULL
+              FROM naite_head
+             WHERE bundle_id = (SELECT id FROM bundle)""";
+
+    private static final String LOAD_LATEST = BUNDLE + HEAD_ROWS;
+
     /**
      * One statement, because at READ COMMITTED two statements can see two different latest versions.
      * It starts at the nearest keyframe, or at the latest documents if there is none.
      */
-    private static final String LOAD = """
-            WITH bundle AS MATERIALIZED (
-                SELECT * FROM naite_bundle WHERE name = ?
-            ), keyframe AS MATERIALIZED (
+    private static final String LOAD_OLD = BUNDLE + """
+            , keyframe AS MATERIALIZED (
                 SELECT version FROM naite_history
                  WHERE bundle_id = (SELECT id FROM bundle) AND version >= ? AND keyframe
                  ORDER BY version LIMIT 1
-            )
-            SELECT 'b' AS kind, head_version AS number, head_created_at AS created_at, head_hash AS hash,
-                   head_author AS author, head_message AS message, NULL AS doc_key, next_doc_id AS size,
-                   undo_count, undo_bytes, NULL::boolean AS keyframe, NULL::bytea AS content
-              FROM bundle
+            )""" + HEAD_ROWS + """
+             AND NOT EXISTS (SELECT FROM keyframe)
             UNION ALL
-            SELECT 'd', doc_id, NULL, content_hash, NULL, NULL, doc_key, content_size, NULL, NULL, NULL, content
-              FROM naite_head
-             WHERE bundle_id = (SELECT id FROM bundle) AND NOT EXISTS (SELECT FROM keyframe)
-            UNION ALL
-            SELECT 'h', version, created_at, state_hash, author, message, NULL, NULL, NULL, NULL, keyframe, payload
+            SELECT 'h', version, state_hash, payload, NULL, NULL, created_at, author, message, NULL, NULL, keyframe
               FROM naite_history
              WHERE bundle_id = (SELECT id FROM bundle) AND version >= ?
                AND version <= COALESCE((SELECT version FROM keyframe), 9223372036854775807)""";
@@ -97,7 +104,7 @@ public final class PostgresStorage implements BundleStorage {
     }
 
     @Override
-    public <R> R write(String bundle, long expectedVersion, Function<WriteSession, R> work) {
+    public <R> R write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, R> work) {
         try {
             return transactions.write(connection -> {
                 if (expectedVersion == 0) {
@@ -105,7 +112,7 @@ public final class PostgresStorage implements BundleStorage {
                 }
                 PostgresSession session;
                 try {
-                    session = PostgresSession.lock(connection, bundle)
+                    session = PostgresSession.lock(connection, bundle, hint, transactions.commits())
                             .orElseThrow(() -> new VersionConflictException(bundle, expectedVersion, 0));
                 } catch (SQLException e) {
                     throw conflictOr(e, bundle, expectedVersion);
@@ -130,13 +137,15 @@ public final class PostgresStorage implements BundleStorage {
 
     @Override
     public Optional<StoredVersion> load(String bundle, OptionalLong version) {
-        long from = version.orElse(Long.MAX_VALUE);
         try {
             return transactions.read(connection -> {
-                try (PreparedStatement statement = connection.prepareStatement(LOAD)) {
+                String sql = version.isPresent() ? LOAD_OLD : LOAD_LATEST;
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.setString(1, bundle);
-                    statement.setLong(2, from);
-                    statement.setLong(3, from);
+                    if (version.isPresent()) {
+                        statement.setLong(2, version.getAsLong());
+                        statement.setLong(3, version.getAsLong());
+                    }
                     try (ResultSet result = statement.executeQuery()) {
                         return stored(result, version);
                     }
@@ -224,9 +233,7 @@ public final class PostgresStorage implements BundleStorage {
     @Override
     public int prune(String bundle, Retention retention, Instant now) {
         try {
-            return transactions.write(connection -> PostgresSession.lock(connection, bundle)
-                    .map(session -> session.prune(retention, now))
-                    .orElse(0));
+            return transactions.write(connection -> PostgresSession.prune(connection, bundle, retention, now));
         } catch (SQLException e) {
             throw new StorageException("cannot prune the bundle", e);
         }

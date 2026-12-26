@@ -71,10 +71,10 @@ class UndoPayloadTest {
         Entry.Full full = (Entry.Full) entries.get(1);
         byte[] newer = "첫 줄\n고친 둘째 줄\n셋째 줄\n".getBytes(StandardCharsets.UTF_8);
         assertThat(delta.id()).isEqualTo(1);
-        assertThat(DocCodec.expandDelta(newer, delta.frame(), delta.size())).asString(StandardCharsets.UTF_8)
+        assertThat(new DocCodec().expandDelta(newer, delta.frame(), delta.size())).asString(StandardCharsets.UTF_8)
                 .isEqualTo("첫 줄\n둘째 줄\n셋째 줄\n");
         assertThat(full.key()).isEqualTo("지운 문서.md");
-        assertThat(DocCodec.expandFull(full.frame(), full.size())).asString(StandardCharsets.UTF_8)
+        assertThat(new DocCodec().expandFull(full.frame(), full.size())).asString(StandardCharsets.UTF_8)
                 .isEqualTo("지워진 내용\n");
         assertThat(entries.get(2)).isEqualTo(new Entry.Absent(200));
     }

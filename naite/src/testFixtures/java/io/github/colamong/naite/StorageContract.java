@@ -69,6 +69,38 @@ public abstract class StorageContract {
     }
 
     @Test
+    void savesDocumentsThatSwapTheirContent() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("a", "one", "b", "two"));
+        naite.save(bundle, 1, Map.of("a", "two", "b", "one"));
+        naite.save(bundle, 2, Changes.builder().put("a", "one").put("b", "two").build());
+
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "one", "b", "two"));
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "two", "b", "one"));
+        assertThat(naite.read(bundle, 3).documents()).isEqualTo(Map.of("a", "one", "b", "two"));
+    }
+
+    @Test
+    void savesABundleOfManyDocuments() {
+        Naite naite = naite();
+        Map<String, String> first = new HashMap<>();
+        for (int i = 0; i < 1000; i++) {
+            first.put("doc-" + i, "text " + i);
+        }
+        Map<String, String> second = new HashMap<>(first);
+        second.put("doc-1", "changed");
+        second.remove("doc-2");
+        second.put("new", "added");
+        naite.save(bundle, 0, first);
+        naite.save(bundle, 1, second);
+        naite.save(bundle, 2, first);
+
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(first);
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(second);
+        assertThat(naite.read(bundle, 3).documents()).isEqualTo(first);
+    }
+
+    @Test
     void savingTheSameStateStillMakesAVersion() {
         Naite naite = naite();
         naite.save(bundle, 0, Map.of("a", "1"));
