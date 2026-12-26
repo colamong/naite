@@ -45,8 +45,11 @@ tasks.test {
     }
 }
 
-// The test helpers are not published.
-(components["java"] as AdhocComponentWithVariants).apply {
-    withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
-    withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
+// The test helpers are not published. The publish plugin adds their sources only after this file has run.
+afterEvaluate {
+    (components["java"] as AdhocComponentWithVariants).apply {
+        for (elements in listOf("Api", "Runtime", "Sources")) {
+            withVariantsFromConfiguration(configurations["testFixtures${elements}Elements"]) { skip() }
+        }
+    }
 }
