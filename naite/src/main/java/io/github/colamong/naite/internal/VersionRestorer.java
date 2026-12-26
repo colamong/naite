@@ -28,7 +28,12 @@ public final class VersionRestorer {
         int size();
     }
 
-    private record Compressed(String key, int size, byte[] frame) implements Doc {}
+    private record Compressed(String key, int size, byte[] frame) implements Doc {
+
+        Compressed {
+            DocCodec.requireDeclaredSize(frame, size);
+        }
+    }
 
     private record Expanded(String key, byte[] raw) implements Doc {
 

@@ -46,7 +46,7 @@ class VersionRestorerTest {
     @Test
     void refusesContentOfTheWrongSize() {
         HeadContent right = content();
-        for (int size : new int[] {LATEST.length - 1, LATEST.length + 1}) {
+        for (int size : new int[] {-1, LATEST.length - 1, LATEST.length + 1, Integer.MAX_VALUE}) {
             HeadDoc doc = new HeadDoc(1, "a", right.doc().hash(), size, right.content().length);
             assertCorrupted(new StoredVersion(
                     head("latest"), List.of(new HeadContent(doc, right.content())), List.of()));

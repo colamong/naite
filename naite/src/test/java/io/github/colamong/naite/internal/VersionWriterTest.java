@@ -4,12 +4,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
+import io.github.colamong.naite.spi.HeadDoc;
 import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.UnaryOperator;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
@@ -89,24 +92,69 @@ class VersionWriterTest {
         for (long version = 0; version < 129; version++) {
             naite.save(BUNDLE, version, Map.of("a", "x".repeat(1000) + version, "untouched", "y".repeat(1000)));
         }
-        damage("untouched");
+        byte[] damaged = new DocCodec().full("y".repeat(999).concat("!").getBytes(UTF_8));
+        damage("untouched", content -> new HeadContent(content.doc(), damaged));
 
         assertThatExceptionOfType(CorruptedVersionException.class)
                 .isThrownBy(() -> naite.save(BUNDLE, 129, Map.of("a", "z", "untouched", "y".repeat(1000))));
         assertThat(storage.versions(BUNDLE, Long.MAX_VALUE, 1).getFirst().version()).isEqualTo(129);
     }
 
-    private void damage(String key) {
+    @Test
+    void refusesToBuildOnDamagedKeysAndHashes() {
+        naite.save(BUNDLE, 0, Map.of("a", "one", "untouched", "same"));
+        damage("untouched", content -> {
+            HeadDoc doc = content.doc();
+            return new HeadContent(
+                    new HeadDoc(doc.id(), "renamed", doc.hash(), doc.size(), doc.storedSize()), content.content());
+        });
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> naite.save(
+                        BUNDLE, 1, Changes.builder().put("a", "two").build()));
+        assertThat(storage.versions(BUNDLE, Long.MAX_VALUE, 1).getFirst().version()).isEqualTo(1);
+    }
+
+    @Test
+    void doesNotBlameTheCallerForDamagedSizes() {
+        naite.save(BUNDLE, 0, Map.of("a", "one", "untouched", "same"));
+        for (int size : new int[] {-1, Integer.MAX_VALUE}) {
+            damage("untouched", content -> {
+                HeadDoc doc = content.doc();
+                return new HeadContent(
+                        new HeadDoc(doc.id(), doc.key(), doc.hash(), size, doc.storedSize()), content.content());
+            });
+
+            assertThatExceptionOfType(CorruptedVersionException.class)
+                    .isThrownBy(() -> naite.save(
+                            BUNDLE, 1, Changes.builder().put("a", "two").build()));
+        }
+    }
+
+    @Test
+    void refusesDocumentNumbersThatWereNeverGivenOut() {
+        naite.save(BUNDLE, 0, Map.of("a", "one"));
+        damage("a", content -> {
+            HeadDoc doc = content.doc();
+            return new HeadContent(
+                    new HeadDoc(2, doc.key(), doc.hash(), doc.size(), doc.storedSize()), content.content());
+        });
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> naite.save(
+                        BUNDLE, 1, Changes.builder().put("b", "two").build()));
+    }
+
+    private void damage(String key, UnaryOperator<HeadContent> change) {
         StoredVersion latest = storage.load(BUNDLE, OptionalLong.empty()).orElseThrow();
         HeadContent victim = latest.headDocs().stream()
                 .filter(content -> content.doc().key().equals(key))
                 .findFirst()
                 .orElseThrow();
-        byte[] damaged = new DocCodec().full("y".repeat(999).concat("!").getBytes(UTF_8));
         storage.write(BUNDLE, latest.head().version(), new ContentHint(Map.of(), false), session -> {
             Head head = session.head();
             HeadUpdate update = new HeadUpdate(
-                    head, List.of(new HeadContent(victim.doc(), damaged)), List.of(), Optional.empty());
+                    head, List.of(change.apply(victim)), List.of(), Optional.empty());
             session.apply(update, Optional.empty(), Instant.EPOCH);
             return null;
         });

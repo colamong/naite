@@ -1,5 +1,6 @@
 package io.github.colamong.naite.internal;
 
+import com.github.luben.zstd.Zstd;
 import com.github.luben.zstd.ZstdCompressCtx;
 import com.github.luben.zstd.ZstdDecompressCtx;
 import com.github.luben.zstd.ZstdDictContentType;
@@ -99,6 +100,7 @@ public final class DocCodec implements AutoCloseable {
     }
 
     private static byte[] expand(ZstdDecompressCtx context, byte[] frame, int size) {
+        requireDeclaredSize(frame, size);
         byte[] raw;
         try {
             raw = context.decompress(frame, size);
@@ -107,6 +109,13 @@ public final class DocCodec implements AutoCloseable {
         }
         requireSize(raw.length, size);
         return raw;
+    }
+
+    /** Must come before allocating {@code size} bytes, because a damaged size can be huge. */
+    static void requireDeclaredSize(byte[] frame, int size) {
+        if (size < 0 || frame.length == 0 || Zstd.getFrameContentSize(frame) != size) {
+            throw new CorruptedVersionException("stored document does not declare " + size + " bytes");
+        }
     }
 
     private static void requireSize(int actual, int expected) {

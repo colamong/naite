@@ -80,6 +80,19 @@ class DocCodecTest {
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> codec.expandFull(raw, 1000));
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {-1, Integer.MIN_VALUE, Integer.MAX_VALUE})
+    void refusesAnImpossibleSizeWithoutAllocatingIt(int size) {
+        byte[] raw = prose(1000);
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> codec.expandFull(codec.full(raw), size));
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> codec.expandDelta(raw, codec.delta(raw, raw), size));
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> codec.expandFull(new byte[0], size));
+    }
+
     @Test
     void doesNotCarryAnythingOverToTheNextDocument() {
         byte[] large = prose(4 * MIB);

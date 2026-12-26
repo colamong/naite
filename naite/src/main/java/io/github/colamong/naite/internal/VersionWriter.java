@@ -66,6 +66,9 @@ public final class VersionWriter {
         Collection<String> removals = removals(edit);
         Map<String, byte[]> hashes = new HashMap<>();
         docs.forEach((key, doc) -> hashes.put(key, doc.hash()));
+        if (head.version() > 0) {
+            requireSoundHead(hashes);
+        }
         hashes.keySet().removeAll(removals);
 
         Map<String, byte[]> written = new LinkedHashMap<>();
@@ -116,6 +119,20 @@ public final class VersionWriter {
         List<Integer> removedIds = removals.stream().map(key -> docs.get(key).id()).toList();
         session.apply(new HeadUpdate(next, upserts, removedIds, superseded), retention, now);
         return next.version();
+    }
+
+    /** A new version built on damaged keys or hashes would get a hash of its own and look right. */
+    private void requireSoundHead(Map<String, byte[]> hashes) {
+        long bytes = 0;
+        for (HeadDoc doc : docs.values()) {
+            if (doc.id() >= head.nextDocId() || doc.size() < 0) {
+                throw new CorruptedVersionException("the latest version has an impossible document number or size");
+            }
+            bytes += doc.size();
+        }
+        if (bytes > Limits.MAX_BUNDLE_BYTES || !Arrays.equals(head.stateHash(), Hashes.state(hashes))) {
+            throw new CorruptedVersionException("the latest version does not match its hash");
+        }
     }
 
     private void requireBundleFits(Map<String, byte[]> written, Collection<String> removals) {
