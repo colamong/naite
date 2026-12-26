@@ -1,0 +1,319 @@
+package io.github.colamong.naite;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** What every storage must do. */
+public abstract class StorageContract {
+
+    private static final Instant START = Instant.parse("2027-01-01T00:00:00.123456Z");
+    private static final int MIB = 1024 * 1024;
+
+    protected final MutableClock clock = new MutableClock(START);
+    protected final String bundle = "bundle-" + UUID.randomUUID();
+
+    protected abstract Naite.Builder newNaite();
+
+    private Naite naite() {
+        return newNaite().clock(clock).build();
+    }
+
+    /** Saves versions 1 to {@code count}, one minute apart, where document "n" holds the version number. */
+    private Naite withVersions(int count) {
+        Naite naite = naite();
+        saveVersions(naite, 0, count);
+        return naite;
+    }
+
+    private void saveVersions(Naite naite, long from, int count) {
+        for (long version = from; version < from + count; version++) {
+            clock.advance(Duration.ofMinutes(1));
+            naite.save(bundle, version, Map.of("n", String.valueOf(version + 1), "same", "그대로"));
+        }
+    }
+
+    private static LongStream numbers(Naite naite, String bundle) {
+        return naite.versions(bundle).stream().mapToLong(VersionInfo::version);
+    }
+
+    @Test
+    void readsEveryVersionOfFullSaves() {
+        Naite naite = naite();
+        assertThat(naite.save(bundle, 0, Map.of("a.md", "처음", "b.md", "그대로"))).isEqualTo(1);
+        assertThat(naite.save(bundle, 1, Map.of("a.md", "수정", "c.md", "추가"))).isEqualTo(2);
+
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a.md", "처음", "b.md", "그대로"));
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a.md", "수정", "c.md", "추가"));
+    }
+
+    @Test
+    void readsEveryVersionOfChanges() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Changes.builder().put("a", "1").put("b", "1").build());
+        naite.save(bundle, 1, Changes.builder().put("a", "2").remove("b").build());
+
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1", "b", "1"));
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "2"));
+    }
+
+    @Test
+    void savingTheSameStateStillMakesAVersion() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("a", "1"));
+
+        assertThat(naite.save(bundle, 1, Map.of("a", "1"))).isEqualTo(2);
+        assertThat(naite.save(bundle, 2, Changes.builder().build())).isEqualTo(3);
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1"));
+    }
+
+    @Test
+    void refusesToOverwriteANewerVersion() {
+        Naite naite = withVersions(2);
+
+        assertThatExceptionOfType(VersionConflictException.class)
+                .isThrownBy(() -> naite.save(bundle, 1, Map.of("n", "lost")))
+                .satisfies(e -> {
+                    assertThat(e.expectedVersion()).isEqualTo(1);
+                    assertThat(e.actualVersion()).hasValue(2);
+                });
+        assertThatExceptionOfType(VersionConflictException.class)
+                .isThrownBy(() -> naite.save(bundle, 0, Map.of("n", "lost")));
+        assertThat(naite.latest(bundle).orElseThrow().documents()).containsEntry("n", "2");
+    }
+
+    @Test
+    void refusesToContinueABundleThatDoesNotExist() {
+        assertThatExceptionOfType(VersionConflictException.class)
+                .isThrownBy(() -> naite().save(bundle, 3, Map.of("a", "1")))
+                .satisfies(e -> assertThat(e.actualVersion()).hasValue(0));
+        assertThat(naite().latest(bundle)).isEmpty();
+        assertThat(naite().versions(bundle)).isEmpty();
+        assertThat(naite().prune(bundle, Retention.keepLast(1))).isZero();
+        assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite().read(bundle, 1));
+    }
+
+    @Test
+    void reportsVersionsThatDoNotExistYet() {
+        Naite naite = withVersions(1);
+        for (long version : new long[] {-1, 0, 2}) {
+            assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.read(bundle, version));
+        }
+    }
+
+    @Test
+    void keepsHistoryOfAKeyThatWasRemovedAndAddedAgain() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("a", "first"));
+        naite.save(bundle, 1, Map.of());
+        naite.save(bundle, 2, Map.of("a", "second"));
+        naite.save(bundle, 3, Map.of("a", "third"));
+
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "first"));
+        assertThat(naite.read(bundle, 2).documents()).isEmpty();
+        assertThat(naite.read(bundle, 3).documents()).isEqualTo(Map.of("a", "second"));
+        assertThat(naite.read(bundle, 4).documents()).isEqualTo(Map.of("a", "third"));
+    }
+
+    @Test
+    void refusesToRemoveAMissingDocument() {
+        Naite naite = withVersions(1);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> naite.save(bundle, 1, Changes.builder().remove("missing").build()));
+        assertThat(numbers(naite, bundle)).containsExactly(1L);
+    }
+
+    @Test
+    void remembersWhoWhenAndWhy() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("a", "1"), Commit.by("민석").message("첫 저장"));
+        clock.advance(Duration.ofSeconds(5));
+        naite.save(bundle, 1, Changes.builder().put("a", "2").build());
+
+        VersionInfo first = new VersionInfo(1, START, Optional.of("민석"), Optional.of("첫 저장"));
+        VersionInfo second = new VersionInfo(2, START.plusSeconds(5), Optional.empty(), Optional.empty());
+        assertThat(naite.versions(bundle)).containsExactly(second, first);
+        assertThat(naite.read(bundle, 1))
+                .isEqualTo(new Snapshot(1, START, first.author(), first.message(), Map.of("a", "1")));
+        assertThat(naite.latest(bundle))
+                .contains(new Snapshot(2, second.createdAt(), second.author(), second.message(), Map.of("a", "2")));
+    }
+
+    @Test
+    void listsVersionsInPages() {
+        Naite naite = withVersions(5);
+
+        assertThat(naite.versions(bundle, 5, 2)).extracting(VersionInfo::version).containsExactly(5L, 4L);
+        assertThat(naite.versions(bundle, 3, 2)).extracting(VersionInfo::version).containsExactly(3L, 2L);
+        assertThat(naite.versions(bundle, 1, 2)).extracting(VersionInfo::version).containsExactly(1L);
+        assertThat(naite.versions(bundle, 0, 2)).isEmpty();
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.versions(bundle, 5, 0));
+    }
+
+    @Test
+    void keepsTheLastVersions() {
+        Naite naite = withVersions(10);
+
+        assertThat(naite.prune(bundle, Retention.keepLast(3))).isEqualTo(7);
+
+        assertThat(numbers(naite, bundle)).containsExactly(10L, 9L, 8L);
+        for (long version = 8; version <= 10; version++) {
+            assertThat(naite.read(bundle, version).documents()).containsEntry("n", String.valueOf(version));
+        }
+        assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.read(bundle, 7));
+        assertThat(naite.prune(bundle, Retention.keepLast(3))).isZero();
+    }
+
+    @Test
+    void removesOldVersionsButNeverTheLatest() {
+        Naite naite = withVersions(5); // saved 4, 3, 2, 1 and 0 minutes ago
+
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofMinutes(2)))).isEqualTo(2);
+        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L, 3L);
+
+        clock.advance(Duration.ofDays(365));
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofMinutes(2)))).isEqualTo(2);
+        assertThat(numbers(naite, bundle)).containsExactly(5L);
+        assertThat(naite.latest(bundle).orElseThrow().documents()).containsEntry("n", "5");
+    }
+
+    @Test
+    void removesVersionsThatBreakEitherLimit() {
+        Naite naite = withVersions(5);
+        assertThat(naite.prune(bundle, Retention.keepLast(4).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(3);
+        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
+    }
+
+    @Test
+    void acceptsAnAgeLongerThanTime() {
+        Naite naite = withVersions(2);
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofSeconds(Long.MAX_VALUE)))).isZero();
+    }
+
+    @Test
+    void prunesWhileSavingWhenAskedTo() {
+        Naite naite = newNaite().clock(clock).retention(Retention.keepLast(3)).build();
+        saveVersions(naite, 0, 10);
+
+        assertThat(numbers(naite, bundle)).containsExactly(10L, 9L, 8L);
+        assertThat(naite.read(bundle, 8).documents()).containsEntry("n", "8");
+    }
+
+    @Test
+    void timeNeverGoesBackwards() {
+        Naite naite = withVersions(2);
+        Instant second = clock.instant();
+        clock.advance(Duration.ofDays(-1));
+        naite.save(bundle, 2, Map.of());
+
+        assertThat(naite.latest(bundle).orElseThrow().createdAt()).isEqualTo(second);
+    }
+
+    @Test
+    void countLimitStillWorksAfterAClockThatRanAhead() {
+        Naite naite = withVersions(1);
+        clock.advance(Duration.ofDays(365));
+        naite.save(bundle, 1, Map.of());
+        clock.advance(Duration.ofDays(-365));
+        saveVersions(naite, 2, 3);
+
+        assertThat(naite.prune(bundle, Retention.keepLast(2))).isEqualTo(3);
+        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
+    }
+
+    @Test
+    void importsOldCopiesThroughAnOldClock() {
+        clock.advance(Duration.ofDays(-30));
+        Instant firstImported = clock.instant().plus(Duration.ofMinutes(1));
+        saveVersions(naite(), 0, 5);
+        clock.advance(Duration.ofDays(30));
+        Naite naite = naite();
+        naite.save(bundle, 5, Map.of("n", "now"));
+
+        assertThat(numbers(naite, bundle)).containsExactly(6L, 5L, 4L, 3L, 2L, 1L);
+        assertThat(naite.read(bundle, 1).createdAt()).isEqualTo(firstImported);
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isEqualTo(5);
+    }
+
+    @Test
+    void erasesContentWithoutReusingVersionNumbers() {
+        Naite naite = withVersions(5);
+        naite.save(bundle, 5, Map.of());
+        naite.prune(bundle, Retention.keepLast(1));
+
+        assertThat(naite.latest(bundle).orElseThrow().documents()).isEmpty();
+        assertThat(numbers(naite, bundle)).containsExactly(6L);
+        assertThat(naite.save(bundle, 6, Map.of("a", "again"))).isEqualTo(7);
+        assertThat(naite.read(bundle, 6).documents()).isEmpty();
+    }
+
+    @Test
+    void copiesWhatItIsGivenAndProtectsWhatItReturns() {
+        Naite naite = naite();
+        Map<String, String> state = new HashMap<>(Map.of("a", "1"));
+        naite.save(bundle, 0, state);
+        state.put("a", "changed later");
+        Map<String, String> documents = naite.latest(bundle).orElseThrow().documents();
+
+        assertThat(documents).isEqualTo(Map.of("a", "1"));
+        assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> documents.put("a", "2"));
+    }
+
+    @Test
+    void rejectsInvalidInput() {
+        Naite naite = naite();
+        Map<String, String> nullText = new HashMap<>();
+        nullText.put("a", null);
+        Map<String, String> nullKey = new HashMap<>();
+        nullKey.put(null, "a");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, 0, nullText));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, 0, nullKey));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, 0, (Map<String, String>) null));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, 0, (Changes) null));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, -1, Map.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save("", 0, Map.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, 0, Map.of(), null));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.prune(bundle, null));
+        assertThat(naite.versions(bundle)).isEmpty();
+    }
+
+    @Test
+    void limitsTheWholeBundle() {
+        Naite naite = naite();
+        String quarter = "a".repeat(16 * MIB);
+        naite.save(bundle, 0, Map.of("1", quarter, "2", quarter, "3", quarter, "4", quarter));
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> naite.save(bundle, 1, Changes.builder().put("5", "a").build()));
+        assertThat(naite.save(bundle, 1, Changes.builder().remove("1").put("5", "a").build())).isEqualTo(2);
+    }
+
+    @Test
+    void readsVersionsAcrossManyKeyframes() {
+        Naite naite = withVersions(400);
+        for (long version = 1; version <= 400; version += 7) {
+            assertThat(naite.read(bundle, version).documents())
+                    .isEqualTo(Map.of("n", String.valueOf(version), "same", "그대로"));
+        }
+        naite.prune(bundle, Retention.keepLast(150));
+        assertThat(naite.read(bundle, 251).documents()).containsEntry("n", "251");
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20})
+    void matchesFullCopiesOnRandomHistory(long seed) {
+        new HistoryModel(naite(), bundle, seed).run(100);
+    }
+}

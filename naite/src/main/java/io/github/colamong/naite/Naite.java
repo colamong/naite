@@ -1,0 +1,197 @@
+package io.github.colamong.naite;
+
+import io.github.colamong.naite.internal.Limits;
+import io.github.colamong.naite.internal.VersionRestorer;
+import io.github.colamong.naite.internal.VersionWriter;
+import io.github.colamong.naite.memory.InMemoryStorage;
+import io.github.colamong.naite.spi.BundleStorage;
+import io.github.colamong.naite.spi.WriteSession;
+import java.sql.Connection;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.function.BiFunction;
+
+/**
+ * Keeps every version of a bundle of text documents.
+ *
+ * <p>A bundle is a name and a set of documents that are saved, read and restored together. Each save makes
+ * one new version, numbered from 1. Instances are safe for use by several threads.
+ */
+public final class Naite {
+
+    private final BundleStorage storage;
+    private final Clock clock;
+    private final Optional<Retention> retention;
+
+    private Naite(BundleStorage storage, Clock clock, Optional<Retention> retention) {
+        this.storage = storage;
+        this.clock = clock;
+        this.retention = retention;
+    }
+
+    /** Keeps versions in this process. Meant for tests. */
+    public static Builder inMemory() {
+        return using(new InMemoryStorage());
+    }
+
+    /** Keeps versions in a storage of your own. */
+    public static Builder using(BundleStorage storage) {
+        return new Builder(storage);
+    }
+
+    /** Same as {@link #save(String, long, Map, Commit)} without an author or a message. */
+    public long save(String bundle, long expectedVersion, Map<String, String> state) {
+        return save(bundle, expectedVersion, state, Commit.none());
+    }
+
+    /**
+     * Saves {@code state} as the whole content of the bundle. Documents it does not name are removed.
+     *
+     * @param expectedVersion the version this state is based on, or 0 to create the bundle
+     * @return the new version
+     * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     */
+    public long save(String bundle, long expectedVersion, Map<String, String> state, Commit commit) {
+        if (state == null) {
+            throw new IllegalArgumentException("state must not be null");
+        }
+        Map<String, byte[]> encoded = encode(state);
+        return write(bundle, expectedVersion, commit, (session, now) ->
+                VersionWriter.replace(session, encoded, commit, now));
+    }
+
+    /** Same as {@link #save(String, long, Changes, Commit)} without an author or a message. */
+    public long save(String bundle, long expectedVersion, Changes changes) {
+        return save(bundle, expectedVersion, changes, Commit.none());
+    }
+
+    /**
+     * Saves a new version that differs from the latest one only by {@code changes}.
+     *
+     * @param expectedVersion the version these changes are based on, or 0 to create the bundle
+     * @return the new version
+     * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     */
+    public long save(String bundle, long expectedVersion, Changes changes, Commit commit) {
+        if (changes == null) {
+            throw new IllegalArgumentException("changes must not be null");
+        }
+        Map<String, byte[]> encoded = encode(changes.puts());
+        return write(bundle, expectedVersion, commit, (session, now) ->
+                VersionWriter.change(session, encoded, changes.removals(), commit, now));
+    }
+
+    /** Reads the latest version, or nothing if the bundle does not exist. */
+    public Optional<Snapshot> latest(String bundle) {
+        Limits.bundleName(bundle);
+        return storage.load(bundle, OptionalLong.empty()).map(VersionRestorer::restore);
+    }
+
+    /**
+     * Reads one version.
+     *
+     * @throws VersionNotFoundException if it does not exist or was removed by retention
+     */
+    public Snapshot read(String bundle, long version) {
+        Limits.bundleName(bundle);
+        return storage.load(bundle, OptionalLong.of(version))
+                .map(VersionRestorer::restore)
+                .orElseThrow(() -> new VersionNotFoundException(bundle, version));
+    }
+
+    /** Lists all versions, newest first. */
+    public List<VersionInfo> versions(String bundle) {
+        return versions(bundle, Long.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** Lists at most {@code limit} versions, newest first, starting at {@code fromVersion}. */
+    public List<VersionInfo> versions(String bundle, long fromVersion, int limit) {
+        Limits.bundleName(bundle);
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        return storage.versions(bundle, fromVersion, limit);
+    }
+
+    /** Removes the versions that {@code retention} does not keep and returns how many there were. */
+    public int prune(String bundle, Retention retention) {
+        Limits.bundleName(bundle);
+        if (retention == null) {
+            throw new IllegalArgumentException("retention must not be null");
+        }
+        return storage.prune(bundle, retention, clock.instant());
+    }
+
+    /**
+     * Returns a view that works inside the caller's transaction. It never commits, rolls back or closes the
+     * connection, and must not be used by several threads.
+     */
+    public Naite on(Connection connection) {
+        return new Naite(storage.on(connection), clock, retention);
+    }
+
+    private long write(
+            String bundle, long expectedVersion, Commit commit, BiFunction<WriteSession, Instant, Long> work) {
+        Limits.bundleName(bundle);
+        Limits.commit(commit);
+        if (expectedVersion < 0) {
+            throw new IllegalArgumentException("expected version must not be negative");
+        }
+        return storage.write(bundle, expectedVersion, session -> {
+            Instant now = clock.instant();
+            long version = work.apply(session, now);
+            retention.ifPresent(policy -> session.prune(policy, now));
+            return version;
+        });
+    }
+
+    private static Map<String, byte[]> encode(Map<String, String> documents) {
+        Map<String, byte[]> encoded = new LinkedHashMap<>();
+        documents.forEach((key, text) -> {
+            Limits.documentKey(key);
+            encoded.put(key, Limits.documentText(text));
+        });
+        return encoded;
+    }
+
+    public static final class Builder {
+
+        private final BundleStorage storage;
+        private Clock clock = Clock.systemUTC();
+        private Optional<Retention> retention = Optional.empty();
+
+        private Builder(BundleStorage storage) {
+            if (storage == null) {
+                throw new IllegalArgumentException("storage must not be null");
+            }
+            this.storage = storage;
+        }
+
+        /** Where version times come from. The default is the system clock. */
+        public Builder clock(Clock clock) {
+            if (clock == null) {
+                throw new IllegalArgumentException("clock must not be null");
+            }
+            this.clock = clock;
+            return this;
+        }
+
+        /** Prunes the bundle in the same transaction after each save. By default nothing is removed. */
+        public Builder retention(Retention retention) {
+            if (retention == null) {
+                throw new IllegalArgumentException("retention must not be null");
+            }
+            this.retention = Optional.of(retention);
+            return this;
+        }
+
+        public Naite build() {
+            return new Naite(storage, clock, retention);
+        }
+    }
+}

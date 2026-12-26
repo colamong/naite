@@ -1,0 +1,111 @@
+package io.github.colamong.naite.internal;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import io.github.colamong.naite.CorruptedVersionException;
+import io.github.colamong.naite.Naite;
+import io.github.colamong.naite.memory.InMemoryStorage;
+import io.github.colamong.naite.spi.Head;
+import io.github.colamong.naite.spi.HeadContent;
+import io.github.colamong.naite.spi.HeadUpdate;
+import io.github.colamong.naite.spi.HistoryRow;
+import io.github.colamong.naite.spi.StoredVersion;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.Test;
+
+class VersionWriterTest {
+
+    private static final String BUNDLE = "b";
+
+    private final InMemoryStorage storage = new InMemoryStorage();
+    private final Naite naite = Naite.using(storage).build();
+
+    @Test
+    void writesAKeyframeAfter128Deltas() {
+        String text = new String(DocCodecTest.prose(50_000), UTF_8);
+        for (long version = 0; version < 260; version++) {
+            naite.save(BUNDLE, version, Map.of("a", text + version));
+        }
+
+        assertThat(keyframes(260)).containsExactly(129L, 258L);
+    }
+
+    @Test
+    void writesAKeyframeWhenDeltasOutgrowTheLatestVersion() {
+        for (int version = 0; version < 10; version++) {
+            byte[] unrelated = DocCodecTest.prose(4000 + version);
+            for (int i = 0; i < unrelated.length; i++) {
+                unrelated[i] = (byte) ('a' + (unrelated[i] * 31 + i * (version + 7)) % 26);
+            }
+            naite.save(BUNDLE, version, Map.of("a", new String(unrelated, UTF_8)));
+        }
+
+        assertThat(keyframes(10)).hasSizeBetween(3, 6);
+    }
+
+    @Test
+    void readsNothingNewerThanTheKeyframe() {
+        for (long version = 0; version < 140; version++) {
+            naite.save(BUNDLE, version, Map.of("a", "x".repeat(20_000) + version));
+        }
+        long keyframe = keyframes(140).getFirst();
+
+        StoredVersion stored =
+                storage.load(BUNDLE, OptionalLong.of(keyframe - 1)).orElseThrow();
+        assertThat(stored.headDocs()).isEmpty();
+        assertThat(stored.rows()).extracting(HistoryRow::version).containsExactly(keyframe, keyframe - 1);
+    }
+
+    @Test
+    void keepsTheWholeDocumentWhenADeltaWouldBeLarger() {
+        naite.save(BUNDLE, 0, Map.of("a", "짧은 글"));
+        naite.save(BUNDLE, 1, Map.of("a", "completely different"));
+
+        HistoryRow row = storage.load(BUNDLE, OptionalLong.of(1)).orElseThrow().rows().getFirst();
+        assertThat(row.keyframe()).isFalse();
+        assertThat(UndoPayload.decode(row.payload())).singleElement().isInstanceOf(UndoPayload.Entry.Full.class);
+    }
+
+    @Test
+    void refusesToCopyDamagedContentIntoAKeyframe() {
+        for (long version = 0; version < 129; version++) {
+            naite.save(BUNDLE, version, Map.of("a", "x".repeat(1000) + version, "untouched", "y".repeat(1000)));
+        }
+        damage("untouched");
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> naite.save(BUNDLE, 129, Map.of("a", "z", "untouched", "y".repeat(1000))));
+        assertThat(storage.versions(BUNDLE, Long.MAX_VALUE, 1).getFirst().version()).isEqualTo(129);
+    }
+
+    private void damage(String key) {
+        StoredVersion latest = storage.load(BUNDLE, OptionalLong.empty()).orElseThrow();
+        HeadContent victim = latest.headDocs().stream()
+                .filter(content -> content.doc().key().equals(key))
+                .findFirst()
+                .orElseThrow();
+        byte[] damaged = DocCodec.full("y".repeat(999).concat("!").getBytes(UTF_8));
+        storage.write(BUNDLE, latest.head().version(), session -> {
+            Head head = session.head();
+            session.apply(new HeadUpdate(
+                    head, List.of(new HeadContent(victim.doc(), damaged)), List.of(), Optional.empty()));
+            return null;
+        });
+    }
+
+    private List<Long> keyframes(long latest) {
+        return LongStream.range(1, latest)
+                .filter(version -> {
+                    List<HistoryRow> rows = storage.load(BUNDLE, OptionalLong.of(version)).orElseThrow().rows();
+                    return rows.getLast().keyframe();
+                })
+                .boxed()
+                .toList();
+    }
+}
