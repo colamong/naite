@@ -3,24 +3,25 @@ package io.github.colamong.naite.internal;
 import io.github.colamong.naite.Retention;
 import java.time.DateTimeException;
 import java.time.Instant;
-import java.util.Optional;
 
 /** Turns a retention age into a point in time. */
 public final class Expiry {
 
     /** Older than any version, and within what databases can store. */
-    private static final Instant EARLIEST = Instant.parse("0001-01-01T00:00:00Z");
+    private static final Instant BEFORE_ALL_VERSIONS = Instant.parse("0001-01-01T00:00:00Z");
 
     private Expiry() {}
 
-    /** Versions saved before this moment are too old. Empty if the age rules out nothing. */
-    public static Optional<Instant> oldestKept(Retention retention, Instant now) {
-        return retention.age().flatMap(age -> {
-            try {
-                return Optional.of(now.minus(age)).filter(EARLIEST::isBefore);
-            } catch (DateTimeException | ArithmeticException e) {
-                return Optional.empty(); // The age reaches back before Instant.MIN.
-            }
-        });
+    /** Versions saved before this moment are too old. */
+    public static Instant oldestKept(Retention retention, Instant now) {
+        if (retention.age().isEmpty()) {
+            return BEFORE_ALL_VERSIONS;
+        }
+        try {
+            Instant oldest = now.minus(retention.age().get());
+            return oldest.isBefore(BEFORE_ALL_VERSIONS) ? BEFORE_ALL_VERSIONS : oldest;
+        } catch (DateTimeException | ArithmeticException e) {
+            return BEFORE_ALL_VERSIONS; // The age reaches back before Instant.MIN.
+        }
     }
 }

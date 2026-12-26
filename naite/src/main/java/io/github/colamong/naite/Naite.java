@@ -3,6 +3,8 @@ package io.github.colamong.naite;
 import io.github.colamong.naite.internal.Limits;
 import io.github.colamong.naite.internal.VersionRestorer;
 import io.github.colamong.naite.internal.VersionWriter;
+import io.github.colamong.naite.jdbc.PostgresSchema;
+import io.github.colamong.naite.jdbc.PostgresStorage;
 import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.WriteSession;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BiFunction;
+import javax.sql.DataSource;
 
 /**
  * Keeps every version of a bundle of text documents.
@@ -32,6 +35,20 @@ public final class Naite {
         this.storage = storage;
         this.clock = clock;
         this.retention = retention;
+    }
+
+    /**
+     * Keeps versions in PostgreSQL 16 or later. Each call uses one connection and its own transaction.
+     *
+     * @see #createSchema(DataSource)
+     */
+    public static Builder jdbc(DataSource dataSource) {
+        return using(new PostgresStorage(dataSource));
+    }
+
+    /** Creates the tables in the current schema if they do not exist. Existing tables are left as they are. */
+    public static void createSchema(DataSource dataSource) {
+        PostgresSchema.create(dataSource);
     }
 
     /** Keeps versions in this process. Meant for tests. */
@@ -130,6 +147,10 @@ public final class Naite {
     /**
      * Returns a view that works inside the caller's transaction. It never commits, rolls back or closes the
      * connection, and must not be used by several threads.
+     *
+     * <p>Saving and pruning need auto-commit off and an isolation level below {@code SERIALIZABLE}; otherwise
+     * they throw {@link IllegalStateException}. At {@code REPEATABLE READ}, roll back after a
+     * {@link VersionConflictException}.
      */
     public Naite on(Connection connection) {
         return new Naite(storage.on(connection), clock, retention);

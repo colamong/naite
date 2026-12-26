@@ -139,12 +139,12 @@ public final class InMemoryStorage implements BundleStorage {
 
         @Override
         public int prune(Retention retention, Instant now) {
-            Optional<Instant> oldestKept = Expiry.oldestKept(retention, now);
+            Instant oldestKept = Expiry.oldestKept(retention, now);
             long lastTooMany =
                     retention.count().isPresent() ? head().version() - retention.count().getAsInt() : 0;
             NavigableMap<Long, HistoryRow> kept = new TreeMap<>(bundle.history());
-            kept.values().removeIf(row -> row.version() <= lastTooMany
-                    || oldestKept.isPresent() && row.createdAt().isBefore(oldestKept.get()));
+            kept.values()
+                    .removeIf(row -> row.version() <= lastTooMany || row.createdAt().isBefore(oldestKept));
             int removed = bundle.history().size() - kept.size();
             bundle = new Bundle(head(), bundle.docs(), kept);
             return removed;

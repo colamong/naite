@@ -1,0 +1,233 @@
+package io.github.colamong.naite.jdbc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import io.github.colamong.naite.Changes;
+import io.github.colamong.naite.Naite;
+import io.github.colamong.naite.Retention;
+import io.github.colamong.naite.StorageException;
+import io.github.colamong.naite.TestDatabase;
+import io.github.colamong.naite.VersionConflictException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.postgresql.PGConnection;
+
+class PostgresTransactionTest {
+
+    @RegisterExtension
+    static final TestDatabase DATABASE = new TestDatabase();
+
+    private final String bundle = "bundle-" + UUID.randomUUID();
+    private final Naite naite = Naite.jdbc(DATABASE.dataSource()).build();
+
+    @BeforeAll
+    static void createTables() {
+        Naite.createSchema(DATABASE.dataSource());
+    }
+
+    @Test
+    void followsTheTransactionOfTheCaller() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        try (Connection connection = transaction(Connection.TRANSACTION_READ_COMMITTED)) {
+            naite.on(connection).save(bundle, 1, Map.of("a", "2"));
+            assertThat(naite.on(connection).latest(bundle).orElseThrow().version()).isEqualTo(2);
+            assertThat(naite.latest(bundle).orElseThrow().version()).isEqualTo(1);
+            connection.rollback();
+            assertThat(naite.latest(bundle).orElseThrow().version()).isEqualTo(1);
+
+            naite.on(connection).save(bundle, 1, Map.of("a", "3"));
+            naite.on(connection).prune(bundle, Retention.keepLast(1));
+            connection.commit();
+        }
+        assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "3"));
+        assertThat(naite.versions(bundle)).hasSize(1);
+    }
+
+    @Test
+    void aConflictDoesNotBreakTheTransactionOfTheCaller() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        naite.save(bundle, 1, Map.of("a", "2"));
+        try (Connection connection = transaction(Connection.TRANSACTION_READ_COMMITTED)) {
+            for (long expected : new long[] {0, 1, 7}) {
+                assertThatExceptionOfType(VersionConflictException.class)
+                        .isThrownBy(() -> naite.on(connection).save(bundle, expected, Map.of()))
+                        .satisfies(e -> assertThat(e.actualVersion()).hasValue(2));
+            }
+            assertThat(naite.on(connection).save(bundle, 2, Map.of("a", "3"))).isEqualTo(3);
+            connection.commit();
+        }
+        assertThat(naite.latest(bundle).orElseThrow().version()).isEqualTo(3);
+    }
+
+    @Test
+    void refusesConnectionsThatCannotKeepAVersionWhole() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        try (Connection connection = DATABASE.dataSource().getConnection()) {
+            assertRefusesToWrite(naite.on(connection));
+            assertThat(naite.on(connection).read(bundle, 1).version()).isEqualTo(1);
+        }
+        try (Connection connection = transaction(Connection.TRANSACTION_SERIALIZABLE)) {
+            assertRefusesToWrite(naite.on(connection));
+            connection.rollback();
+        }
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.on(null));
+        assertThat(naite.versions(bundle)).hasSize(1);
+    }
+
+    private void assertRefusesToWrite(Naite naite) {
+        assertThatIllegalStateException().isThrownBy(() -> naite.save(bundle, 1, Map.of()));
+        assertThatIllegalStateException().isThrownBy(() -> naite.save(bundle + "-new", 0, Map.of()));
+        assertThatIllegalStateException().isThrownBy(() -> naite.prune(bundle, Retention.keepLast(1)));
+    }
+
+    @Test
+    void repeatableReadReportsAConflictWithoutTheWinner() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        try (Connection connection = transaction(Connection.TRANSACTION_REPEATABLE_READ)) {
+            assertThat(naite.on(connection).latest(bundle)).isPresent(); // The snapshot starts here.
+            naite.save(bundle, 1, Map.of("a", "winner"));
+
+            assertThatExceptionOfType(VersionConflictException.class)
+                    .isThrownBy(() -> naite.on(connection).save(bundle, 1, Map.of("a", "loser")))
+                    .satisfies(e -> assertThat(e.actualVersion()).isEmpty());
+            connection.rollback();
+        }
+        String fresh = bundle + "-new";
+        try (Connection connection = transaction(Connection.TRANSACTION_REPEATABLE_READ)) {
+            assertThat(naite.on(connection).latest(fresh)).isEmpty();
+            naite.save(fresh, 0, Map.of("a", "winner"));
+
+            assertThatExceptionOfType(VersionConflictException.class)
+                    .isThrownBy(() -> naite.on(connection).save(fresh, 0, Map.of("a", "loser")))
+                    .satisfies(e -> assertThat(e.actualVersion()).isEmpty());
+            connection.rollback();
+        }
+        assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "winner"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void returnsConnectionsAsTheyWere(boolean autoCommit) throws SQLException {
+        try (Connection connection = DATABASE.dataSource().getConnection()) {
+            int backend = connection.unwrap(PGConnection.class).getBackendPID();
+            connection.setAutoCommit(autoCommit);
+            Naite naite = Naite.jdbc(poolThatResetsNothing(connection)).build();
+            List<Callable<?>> calls = List.of(
+                    () -> naite.save(bundle, 0, Map.of("a", "1")),
+                    () -> naite.save(bundle, 0, Map.of("a", "1")),
+                    () -> naite.save(bundle, 1, Changes.builder().remove("x").build()),
+                    () -> naite.latest(bundle),
+                    () -> naite.read(bundle, 9),
+                    () -> naite.versions(bundle),
+                    () -> naite.prune(bundle, Retention.keepLast(1)));
+            for (Callable<?> call : calls) {
+                try {
+                    call.call();
+                } catch (Exception expected) {
+                    assertThat(expected).isNotInstanceOf(StorageException.class);
+                }
+                assertThat(stateOf(backend)).isEqualTo("idle"); // Not "idle in transaction".
+                assertThat(connection.getAutoCommit()).isEqualTo(autoCommit);
+            }
+        }
+        assertThat(naite.versions(bundle)).hasSize(1);
+    }
+
+    /** Always hands out the same connection and ignores that it was closed. */
+    private static DataSource poolThatResetsNothing(Connection connection) {
+        Connection unclosed = proxy(Connection.class, (method, args) ->
+                method.getName().equals("close") ? null : method.invoke(connection, args));
+        return proxy(DataSource.class, (method, args) -> unclosed);
+    }
+
+    private interface Call {
+        Object invoke(Method method, Object[] args) throws ReflectiveOperationException;
+    }
+
+    private static <T> T proxy(Class<T> type, Call call) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (self, method, args) -> {
+            try {
+                return call.invoke(method, args);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        }));
+    }
+
+    private static String stateOf(int backend) throws SQLException {
+        try (Connection connection = DATABASE.dataSource().getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet result =
+                        statement.executeQuery("SELECT state FROM pg_stat_activity WHERE pid = " + backend)) {
+            result.next();
+            return result.getString(1);
+        }
+    }
+
+    @Test
+    void wrapsDatabaseErrors() {
+        HikariConfig config = new HikariConfig();
+        DATABASE.dataSource().copyStateTo(config);
+        config.setPoolName(null);
+        config.setSchema("pg_catalog");
+        try (HikariDataSource elsewhere = new HikariDataSource(config)) {
+            Naite naite = Naite.jdbc(elsewhere).build();
+            assertThatExceptionOfType(StorageException.class)
+                    .isThrownBy(() -> naite.latest(bundle))
+                    .withCauseInstanceOf(SQLException.class);
+            assertThatExceptionOfType(StorageException.class)
+                    .isThrownBy(() -> naite.save(bundle, 0, Map.of()))
+                    .withCauseInstanceOf(SQLException.class);
+        }
+    }
+
+    @Test
+    void createsTablesOnceEvenWhenServersStartTogether() throws Exception {
+        TestDatabase empty = new TestDatabase();
+        empty.beforeAll(null);
+        try (ExecutorService servers = Executors.newFixedThreadPool(8)) {
+            List<Callable<Object>> starts = Collections.nCopies(
+                    8, Executors.callable(() -> Naite.createSchema(empty.dataSource())));
+            for (Future<Object> start : servers.invokeAll(starts)) {
+                start.get();
+            }
+            Naite naite = Naite.jdbc(empty.dataSource()).build();
+            naite.save(bundle, 0, Map.of("a", "1"));
+            Naite.createSchema(empty.dataSource());
+            assertThat(naite.latest(bundle)).isPresent();
+        } finally {
+            empty.afterAll(null);
+        }
+    }
+
+    private static Connection transaction(int isolation) throws SQLException {
+        Connection connection = DATABASE.dataSource().getConnection();
+        connection.setAutoCommit(false);
+        connection.setTransactionIsolation(isolation);
+        return connection;
+    }
+}

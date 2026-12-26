@@ -17,10 +17,11 @@ dependencies {
     testFixturesApi(platform(libs.junit.bom))
     testFixturesApi(libs.junit.jupiter)
     testFixturesApi(libs.assertj)
+    testFixturesApi(libs.hikari)
+    testFixturesRuntimeOnly(libs.postgresql)
 
     testRuntimeOnly(libs.junit.launcher)
     testImplementation(libs.postgresql)
-    testImplementation(libs.hikari)
 }
 
 tasks.withType<JavaCompile>().configureEach {

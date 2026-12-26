@@ -80,7 +80,7 @@ CREATE TABLE naite_head (                -- 최신 버전의 문서. 문서당 �
   doc_key      TEXT    NOT NULL,
   content_hash BYTEA   NOT NULL,
   content_size INTEGER NOT NULL,         -- 압축 전 바이트 수
-  content      BYTEA   NOT NULL,         -- zstd
+  content      BYTEA   STORAGE EXTERNAL NOT NULL, -- zstd
   PRIMARY KEY (bundle_id, doc_id)
 );
 
@@ -92,12 +92,9 @@ CREATE TABLE naite_history (             -- 지난 버전. 버전당 한 행
   author     TEXT,
   message    TEXT,
   keyframe   BOOLEAN     NOT NULL,
-  payload    BYTEA       NOT NULL,
+  payload    BYTEA       STORAGE EXTERNAL NOT NULL,
   PRIMARY KEY (bundle_id, version)
 );
-
-ALTER TABLE naite_head    ALTER COLUMN content SET STORAGE EXTERNAL;
-ALTER TABLE naite_history ALTER COLUMN payload SET STORAGE EXTERNAL;
 ```
 
 - **`naite_history`의 행 v는 버전 v+1에서 v를 되살리는 정보다.** v+1을 저장하는 순간 한 번만 삽입하고 다시 고치지 않는다.
