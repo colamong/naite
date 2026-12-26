@@ -46,8 +46,13 @@ class ContenderTest {
             assertThat(contender.latest("b")).isEqualTo(corpus.versions().getLast());
             assertThat(contender.list("a")).isEqualTo(count);
             Map<String, String> first = corpus.versions().getFirst();
-            assertThat(contender.diff("a", 1, count))
-                    .isEqualTo(Corpus.changedKeys(first, corpus.versions().getLast()).size());
+            Map<String, String> last = corpus.versions().getLast();
+            for (int i = 1; i < count; i++) {
+                Map<String, String> state = corpus.versions().get(i - 1);
+                assertThat(contender.diff("a", i, i + 1))
+                        .isEqualTo(Corpus.changedKeys(state, corpus.versions().get(i)).size());
+                assertThat(contender.diff("a", i, count)).isEqualTo(Corpus.changedKeys(state, last).size());
+            }
             assertThat(contender.sizeBytes()).isPositive();
             assertThatThrownBy(() -> contender.save("a", count - 1, first, Set.of())).isNotNull();
 

@@ -7,11 +7,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import org.javers.core.Javers;
 import org.javers.core.JaversBuilder;
@@ -27,7 +27,8 @@ import org.javers.repository.sql.SqlRepositoryBuilder;
  * JaVers with one entity per document, committing only the documents that changed.
  *
  * <p>JaVers has no version of a group of objects, and it records nothing when no object changed. So the application
- * keeps a small table with the versions, the JaVers commit each one ends at, and the keys it has.
+ * keeps a small table with the versions, the JaVers commit each one ends at, the keys it has and the keys it changed.
+ * As with Envers, the application also has its live table, which is the fastest place to read the latest version.
  */
 final class JaversContender implements Contender {
 
@@ -91,7 +92,15 @@ final class JaversContender implements Contender {
                     message     TEXT,
                     last_commit NUMERIC(22,2) NOT NULL,
                     keys        TEXT[]        NOT NULL,
+                    changed     TEXT[]        NOT NULL,
                     PRIMARY KEY (bundle, version)
+                )""");
+        database.execute("""
+                CREATE TABLE doc (
+                    bundle  TEXT NOT NULL,
+                    doc_key TEXT NOT NULL,
+                    text    TEXT NOT NULL,
+                    PRIMARY KEY (bundle, doc_key)
                 )""");
         // The repository creates its tables and the indexes its documentation asks for.
         javers = inTransaction(connection -> JaversBuilder.javers()
@@ -121,28 +130,48 @@ final class JaversContender implements Contender {
                         .getId();
                 lastCommit = commit.valueAsNumber();
             }
+            saveLive(connection, bundle, state, changedKeys);
             // The primary key settles races.
             try (PreparedStatement statement = connection.prepareStatement(
-                    "INSERT INTO bundle_version (bundle, version, last_commit, keys) VALUES (?, ?, ?, ?)")) {
+                    "INSERT INTO bundle_version (bundle, version, last_commit, keys, changed) VALUES (?, ?, ?, ?, ?)")) {
                 statement.setString(1, bundle);
                 statement.setLong(2, expected + 1);
                 statement.setBigDecimal(3, lastCommit);
                 statement.setArray(4, connection.createArrayOf("text", state.keySet().toArray()));
+                statement.setArray(5, connection.createArrayOf("text", changedKeys.toArray()));
                 statement.executeUpdate();
             }
             return expected + 1;
         });
     }
 
-    private Version version(String bundle, long version) throws SQLException {
-        String latest = "SELECT last_commit, keys FROM bundle_version WHERE bundle = ? ORDER BY version DESC LIMIT 1";
-        String exact = "SELECT last_commit, keys FROM bundle_version WHERE bundle = ? AND version = ?";
-        boolean any = version == Long.MAX_VALUE;
-        try (PreparedStatement statement = current.get().prepareStatement(any ? latest : exact)) {
-            statement.setString(1, bundle);
-            if (!any) {
-                statement.setLong(2, version);
+    private static void saveLive(
+            Connection connection, String bundle, Map<String, String> state, Set<String> changedKeys)
+            throws SQLException {
+        try (PreparedStatement put = connection.prepareStatement("""
+                        INSERT INTO doc (bundle, doc_key, text) VALUES (?, ?, ?)
+                        ON CONFLICT (bundle, doc_key) DO UPDATE SET text = excluded.text""");
+                PreparedStatement remove =
+                        connection.prepareStatement("DELETE FROM doc WHERE bundle = ? AND doc_key = ?")) {
+            for (String key : changedKeys) {
+                PreparedStatement statement = state.containsKey(key) ? put : remove;
+                statement.setString(1, bundle);
+                statement.setString(2, key);
+                if (statement == put) {
+                    put.setString(3, state.get(key));
+                }
+                statement.addBatch();
             }
+            put.executeBatch();
+            remove.executeBatch();
+        }
+    }
+
+    private Version version(String bundle, long version) throws SQLException {
+        try (PreparedStatement statement = current.get()
+                .prepareStatement("SELECT last_commit, keys FROM bundle_version WHERE bundle = ? AND version = ?")) {
+            statement.setString(1, bundle);
+            statement.setLong(2, version);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     throw new IllegalStateException("no such version");
@@ -155,23 +184,38 @@ final class JaversContender implements Contender {
 
     @Override
     public Map<String, String> latest(String bundle) {
-        return inTransaction(connection -> state(bundle, version(bundle, Long.MAX_VALUE), true));
+        return database.run(connection -> {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("SELECT doc_key, text FROM doc WHERE bundle = ?")) {
+                statement.setString(1, bundle);
+                Map<String, String> texts = new HashMap<>();
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        texts.put(result.getString(1), result.getString(2));
+                    }
+                }
+                return texts;
+            }
+        });
     }
 
     @Override
     public Map<String, String> read(String bundle, long version) {
-        return inTransaction(connection -> state(bundle, version(bundle, version), false));
+        return inTransaction(connection -> {
+            Version wanted = version(bundle, version);
+            return state(bundle, wanted, wanted.keys());
+        });
     }
 
-    private Map<String, String> state(String bundle, Version version, boolean latest) {
+    private Map<String, String> state(String bundle, Version version, Collection<String> keys) {
         Map<String, String> state = new HashMap<>();
         if (lookup == Lookup.BY_DOCUMENT) {
-            for (String key : version.keys()) {
-                state.put(key, text(id(bundle, key), version, latest));
+            for (String key : keys) {
+                state.put(key, text(id(bundle, key), version));
             }
             return state;
         }
-        Set<String> wanted = new HashSet<>(version.keys());
+        Set<String> wanted = new HashSet<>(keys);
         QueryBuilder query = QueryBuilder.byClass(Doc.class)
                 .withCommitProperty(BUNDLE, bundle)
                 .toCommitId(version.lastCommit())
@@ -186,17 +230,14 @@ final class JaversContender implements Contender {
         return state;
     }
 
-    private String text(String id, Version version, boolean latest) {
-        Optional<CdoSnapshot> snapshot = latest
-                ? javers.getLatestSnapshot(id, Doc.class)
-                : javers
-                        .findSnapshots(QueryBuilder.byInstanceId(id, Doc.class)
-                                .toCommitId(version.lastCommit())
-                                .limit(1)
-                                .build())
-                        .stream()
-                        .findFirst();
-        return (String) snapshot.orElseThrow().getPropertyValue("text");
+    private String text(String id, Version version) {
+        return (String) javers
+                .findSnapshots(QueryBuilder.byInstanceId(id, Doc.class)
+                        .toCommitId(version.lastCommit())
+                        .limit(1)
+                        .build())
+                .getFirst()
+                .getPropertyValue("text");
     }
 
     @Override
@@ -221,9 +262,40 @@ final class JaversContender implements Contender {
         });
     }
 
+    /** Reads only the documents that changed in between. */
     @Override
     public int diff(String bundle, long before, long after) {
-        return Corpus.changedKeys(read(bundle, before), read(bundle, after)).size();
+        return inTransaction(connection -> {
+            Set<String> changed = changedBetween(connection, bundle, before, after);
+            return Corpus.changedKeys(
+                            texts(bundle, version(bundle, before), changed),
+                            texts(bundle, version(bundle, after), changed))
+                    .size();
+        });
+    }
+
+    private Map<String, String> texts(String bundle, Version version, Set<String> changed) {
+        Set<String> keys = new HashSet<>(changed);
+        keys.retainAll(version.keys());
+        return keys.isEmpty() ? Map.of() : state(bundle, version, keys);
+    }
+
+    private static Set<String> changedBetween(Connection connection, String bundle, long before, long after)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT DISTINCT unnest(changed) FROM bundle_version
+                 WHERE bundle = ? AND version > ? AND version <= ?""")) {
+            statement.setString(1, bundle);
+            statement.setLong(2, before);
+            statement.setLong(3, after);
+            Set<String> keys = new HashSet<>();
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    keys.add(result.getString(1));
+                }
+            }
+            return keys;
+        }
     }
 
     /** See https://github.com/javers/javers/discussions/1357. */
@@ -242,10 +314,10 @@ final class JaversContender implements Contender {
         return database.sizeBytes();
     }
 
-    /** Without the table that this class had to add. */
+    /** Without the tables of the application. */
     @Override
     public long historyBytes() {
-        return database.sizeBytes("bundle_version");
+        return database.sizeBytes("bundle_version", "doc");
     }
 
     @Override
