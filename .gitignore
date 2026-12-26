@@ -1,0 +1,8 @@
+.agent-workflows/
+.superpowers/
+.gradle/
+build/
+.idea/
+*.iml
+.DS_Store
+bench/data/
