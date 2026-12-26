@@ -1,5 +1,6 @@
 package io.github.colamong.naite;
 
+import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Limits;
 import io.github.colamong.naite.internal.VersionRestorer;
 import io.github.colamong.naite.internal.VersionWriter;
@@ -133,6 +134,32 @@ public final class Naite {
             throw new IllegalArgumentException("limit must be at least 1");
         }
         return storage.versions(bundle, fromVersion, limit);
+    }
+
+    /**
+     * Compares two versions.
+     *
+     * @throws VersionNotFoundException if one of them does not exist or was removed by retention
+     */
+    public BundleDiff diff(String bundle, long before, long after) {
+        return Differ.diff(before, read(bundle, before).documents(), after, read(bundle, after).documents());
+    }
+
+    /** Same as {@link #restore(String, long, long, Commit)} without an author or a message. */
+    public long restore(String bundle, long version, long expectedVersion) {
+        return restore(bundle, version, expectedVersion, Commit.none());
+    }
+
+    /**
+     * Saves the content of an old version as a new version. Nothing is undone, so a restore can be undone too.
+     *
+     * @param expectedVersion the version the caller believes to be the latest
+     * @return the new version
+     * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     * @throws VersionNotFoundException if the old version does not exist or was removed by retention
+     */
+    public long restore(String bundle, long version, long expectedVersion, Commit commit) {
+        return save(bundle, expectedVersion, read(bundle, version).documents(), commit);
     }
 
     /** Removes the versions that {@code retention} does not keep and returns how many there were. */

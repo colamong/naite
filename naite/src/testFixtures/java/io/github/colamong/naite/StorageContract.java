@@ -259,6 +259,36 @@ public abstract class StorageContract {
     }
 
     @Test
+    void comparesTwoVersions() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("removed", "r", "modified", "1\n2\n", "same", "s"));
+        naite.save(bundle, 1, Map.of("added", "a", "modified", "1\ntwo\n", "same", "s"));
+
+        assertThat(naite.diff(bundle, 1, 2).changes())
+                .containsExactly(
+                        Map.entry("added", new DocumentChange.Added("a")),
+                        Map.entry("modified", new DocumentChange.Modified("1\n2\n", "1\ntwo\n")),
+                        Map.entry("removed", new DocumentChange.Removed("r")));
+        assertThat(naite.diff(bundle, 2, 1).changes()).containsEntry("removed", new DocumentChange.Added("r"));
+        assertThat(naite.diff(bundle, 2, 2).changes()).isEmpty();
+        assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.diff(bundle, 1, 3));
+    }
+
+    @Test
+    void restoresAnOldVersionAsANewOne() {
+        Naite naite = withVersions(5);
+
+        assertThatExceptionOfType(VersionConflictException.class).isThrownBy(() -> naite.restore(bundle, 1, 4));
+        assertThat(naite.restore(bundle, 1, 5, Commit.by("민석"))).isEqualTo(6);
+
+        assertThat(naite.read(bundle, 6).documents()).isEqualTo(naite.read(bundle, 1).documents());
+        assertThat(naite.latest(bundle).orElseThrow().author()).contains("민석");
+        assertThat(naite.read(bundle, 5).documents()).containsEntry("n", "5");
+        assertThat(naite.restore(bundle, 5, 6)).isEqualTo(7);
+        assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.restore(bundle, 99, 7));
+    }
+
+    @Test
     void copiesWhatItIsGivenAndProtectsWhatItReturns() {
         Naite naite = naite();
         Map<String, String> state = new HashMap<>(Map.of("a", "1"));
