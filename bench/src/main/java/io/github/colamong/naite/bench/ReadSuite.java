@@ -1,5 +1,6 @@
 package io.github.colamong.naite.bench;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,9 @@ final class ReadSuite {
     static final String SAVE = "save";
 
     private static final int ROUNDS = 20;
+    /** A contender whose turn takes longer than this stops early, but not before its share of the minimum. */
+    private static final Duration MAX_ROUND = Duration.ofSeconds(1);
+    private static final int MIN_READS = 1_000;
     private static final int DIGITS = 3;
 
     private final Report report;
@@ -84,8 +88,12 @@ final class ReadSuite {
         for (int round = -ROUNDS / 5; round < ROUNDS; round++) { // Negative rounds warm up.
             for (Contender contender : contenders) {
                 Random random = new Random(round); // Everyone gets the same questions.
+                long deadline = System.nanoTime() + MAX_ROUND.toNanos();
                 for (int i = 0; i < reads / ROUNDS; i++) {
                     long start = System.nanoTime();
+                    if (i >= MIN_READS / ROUNDS && start > deadline) {
+                        break;
+                    }
                     operation.run(contender, random);
                     long nanos = System.nanoTime() - start;
                     if (round >= 0) {
@@ -97,6 +105,7 @@ final class ReadSuite {
         histograms.forEach((contender, histogram) -> {
             report.add(corpus, metric + " p50", contender.name(), histogram.getValueAtPercentile(50) / 1e3, "us");
             report.add(corpus, metric + " p99", contender.name(), histogram.getValueAtPercentile(99) / 1e3, "us");
+            report.add(corpus, metric + " samples", contender.name(), histogram.getTotalCount(), "times");
         });
     }
 
