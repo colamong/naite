@@ -52,7 +52,7 @@ public final class Naite {
         PostgresSchema.create(dataSource);
     }
 
-    /** Keeps versions in this process. Meant for tests. Does not support {@link #on(Connection)}. */
+    /** Keeps versions in this process. Meant for tests; see {@link #on(Connection)} for what it cannot do. */
     public static Builder inMemory() {
         return using(new InMemoryStorage());
     }
@@ -209,7 +209,10 @@ public final class Naite {
      * they throw {@link IllegalStateException}. At {@code REPEATABLE READ}, roll back after a
      * {@link VersionConflictException}.
      *
-     * @throws UnsupportedOperationException if the storage does not use JDBC, such as {@link #inMemory()}
+     * <p>With {@link #inMemory()} the connection is ignored and may be null: a save takes effect at once, and rolling
+     * back does not undo it.
+     *
+     * @throws UnsupportedOperationException if a storage of your own does not support it
      */
     public Naite on(Connection connection) {
         return new Naite(storage.on(connection), clock, retention);

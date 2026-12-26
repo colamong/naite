@@ -14,6 +14,7 @@ import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
 import io.github.colamong.naite.spi.WriteSession;
+import java.sql.Connection;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -107,6 +108,12 @@ public final class InMemoryStorage implements BundleStorage {
                 .sorted()
                 .limit(limit)
                 .toList();
+    }
+
+    /** There is no transaction to join, so the connection is ignored. */
+    @Override
+    public BundleStorage on(Connection connection) {
+        return this;
     }
 
     private static VersionInfo info(long version, Instant createdAt, Commit commit) {
