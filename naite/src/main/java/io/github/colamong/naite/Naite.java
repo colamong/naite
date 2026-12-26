@@ -130,6 +130,31 @@ public final class Naite {
     }
 
     /**
+     * Lists the names of all bundles, sorted.
+     *
+     * @throws UnsupportedOperationException if a storage of your own does not support it
+     */
+    public List<String> bundles() {
+        return bundles("", Integer.MAX_VALUE);
+    }
+
+    /**
+     * Lists at most {@code limit} names of bundles, sorted, starting with the first one after {@code after}.
+     *
+     * @param after the last name of the previous page, or an empty string for the first page
+     * @throws UnsupportedOperationException if a storage of your own does not support it
+     */
+    public List<String> bundles(String after, int limit) {
+        if (after == null || !after.isEmpty()) {
+            Limits.bundleName(after);
+        }
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        return storage.bundles(after, limit);
+    }
+
+    /**
      * Compares two versions.
      *
      * @throws VersionNotFoundException if one of them does not exist or was removed by retention

@@ -100,6 +100,15 @@ public final class InMemoryStorage implements BundleStorage {
         return removed;
     }
 
+    @Override
+    public List<String> bundles(String after, int limit) {
+        return bundles.keySet().stream()
+                .filter(name -> name.compareTo(after) > 0)
+                .sorted()
+                .limit(limit)
+                .toList();
+    }
+
     private static VersionInfo info(long version, Instant createdAt, Commit commit) {
         return new VersionInfo(version, createdAt, commit.author(), commit.message());
     }

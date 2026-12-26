@@ -82,6 +82,8 @@ public final class PostgresStorage implements BundleStorage {
              ORDER BY version DESC
              LIMIT ?""";
 
+    private static final String BUNDLES = "SELECT name FROM naite_bundle WHERE name > ? ORDER BY name LIMIT ?";
+
     private final Transactions transactions;
 
     public PostgresStorage(DataSource dataSource) {
@@ -227,6 +229,27 @@ public final class PostgresStorage implements BundleStorage {
             });
         } catch (SQLException e) {
             throw new StorageException("cannot list the versions", e);
+        }
+    }
+
+    @Override
+    public List<String> bundles(String after, int limit) {
+        try {
+            return transactions.read(connection -> {
+                try (PreparedStatement statement = connection.prepareStatement(BUNDLES)) {
+                    statement.setString(1, after);
+                    statement.setInt(2, limit);
+                    List<String> names = new ArrayList<>();
+                    try (ResultSet result = statement.executeQuery()) {
+                        while (result.next()) {
+                            names.add(result.getString("name"));
+                        }
+                    }
+                    return List.copyOf(names);
+                }
+            });
+        } catch (SQLException e) {
+            throw new StorageException("cannot list the bundles", e);
         }
     }
 

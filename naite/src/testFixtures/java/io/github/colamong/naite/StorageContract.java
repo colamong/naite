@@ -334,6 +334,21 @@ public abstract class StorageContract {
     }
 
     @Test
+    void listsBundlesByName() {
+        Naite naite = naite();
+        for (String suffix : new String[] {"c", "a", "b"}) {
+            naite.save(bundle + suffix, 0, Map.of());
+        }
+
+        // Other tests share the storage, so only what follows the name of this test is known.
+        assertThat(naite.bundles(bundle, 2)).containsExactly(bundle + "a", bundle + "b");
+        assertThat(naite.bundles(bundle + "b", 1)).containsExactly(bundle + "c");
+        assertThat(naite.bundles()).contains(bundle + "a", bundle + "b", bundle + "c").doesNotContain(bundle);
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.bundles(bundle, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.bundles(null, 1));
+    }
+
+    @Test
     void copiesWhatItIsGivenAndProtectsWhatItReturns() {
         Naite naite = naite();
         Map<String, String> state = new HashMap<>(Map.of("a", "1"));

@@ -73,6 +73,11 @@ final class SpringConnectionStorage implements BundleStorage {
     }
 
     @Override
+    public List<String> bundles(String after, int limit) {
+        return call(joined -> joined.bundles(after, limit));
+    }
+
+    @Override
     public int prune(String bundle, Retention retention, Instant now) {
         return call(joined -> joined.prune(bundle, retention, now));
     }

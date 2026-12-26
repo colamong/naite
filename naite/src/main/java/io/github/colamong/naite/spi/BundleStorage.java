@@ -34,6 +34,11 @@ public interface BundleStorage {
     /** Lists versions up to {@code fromVersion}, newest first. */
     List<VersionInfo> versions(String bundle, long fromVersion, int limit);
 
+    /** Lists the names of bundles that come after {@code after}, in the sort order of the storage. */
+    default List<String> bundles(String after, int limit) {
+        throw new UnsupportedOperationException("this storage does not list bundles");
+    }
+
     /** Removes the versions that {@code retention} does not keep and returns how many there were. */
     int prune(String bundle, Retention retention, Instant now);
 

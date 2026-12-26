@@ -123,6 +123,7 @@ class NaiteAutoConfigurationTest {
             transaction.executeWithoutResult(status -> {
                 naite.save(bundle, 1, Map.of("a", "2"));
                 assertThat(naite.versions(bundle)).hasSize(2);
+                assertThat(naite.bundles()).contains(bundle);
                 assertThat(naite.read(bundle, 2).documents()).containsEntry("a", "2");
                 assertThat(naite.prune(bundle, Retention.keepLast(1))).isEqualTo(1);
                 status.setRollbackOnly();
