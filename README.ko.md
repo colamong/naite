@@ -25,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.colamong:naite-spring-boot-starter:0.1.0")
+    implementation("io.github.colamong:naite-spring-boot-starter:0.2.0")
     runtimeOnly("org.postgresql:postgresql")
 }
 ```
@@ -44,7 +44,7 @@ dependencies {
 <dependency>
   <groupId>io.github.colamong</groupId>
   <artifactId>naite-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.postgresql</groupId>
@@ -104,23 +104,23 @@ try {
 남습니다.** `max-age`보다 오래된 버전은 `keep-last` 개수 안에 있어도 지워집니다. Java에서는
 `Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`로 씁니다.
 
-더는 저장하지 않는 묶음은 `naite.prune(bundle, retention)`을 직접 부르세요. 묶음 목록을 돌려주는 메서드는 없으므로 이름은
-애플리케이션의 표에서 가져와야 합니다.
+더는 저장하지 않는 묶음은 저절로 정리되지 않습니다. 가끔 직접 정리하세요.
+`naite.bundles().forEach(name -> naite.prune(name, retention))`
 
 `@Transactional` 안에서는 그 트랜잭션에 참여합니다. 애플리케이션의 표와 새 버전이 함께 저장되거나 함께 취소됩니다.
 
 ### Spring 없이
 
 ```java
-Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.1.0
+Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.2.0
 Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // 호출한 쪽의 트랜잭션에 참여
 Naite fake = Naite.inMemory().build();          // 시험용
 ```
 
 `on(connection)`은 커밋, 롤백, 연결 닫기를 하지 않습니다. 모두 호출한 쪽의 몫입니다. 저장하려면 auto-commit을 꺼야 합니다.
-메모리 방식에는 연결이 없어서 `on`을 부르면 `UnsupportedOperationException`이 납니다. `on`을 쓰는 코드는 PostgreSQL로
-시험하세요.
+메모리 방식은 연결을 쓰지 않으므로 null을 넘겨도 됩니다. 대신 저장이 바로 반영되고 롤백해도 취소되지 않습니다. 롤백이
+중요한 동작은 PostgreSQL로 시험하세요.
 
 ## 지금 쓰는 방법과 비교
 
@@ -202,8 +202,10 @@ naite를 쓰겠느냐는 물음에는 하나가 쓰겠다고, 둘이 아직은 �
 ## 한계
 
 - **0.x입니다.** 마이너 버전에서 API가 바뀔 수 있습니다. 0.1.0이 저장한 내용은 이후 버전도 읽습니다.
-- **손상은 찾기만 하고 고치지 못합니다.** 최신 버전의 문서가 깨지면 가장 가까운 전체 복사본까지의 옛 버전도 읽을 수 없습니다. 백업에서
-  그 행을 되돌릴 때까지 저장도 `CorruptedVersionException`으로 실패합니다. 옛 버전이 깨졌을 때는 새로 저장할 수 있습니다.
+- **손상은 찾기만 하고 고치지 못합니다.** 최신 버전의 문서가 깨지면 가장 가까운 전체 복사본까지의 옛 버전도 읽지 못할 수 있습니다. 그 문서를
+  읽어야 하는 `save`도 `CorruptedVersionException`으로 실패합니다. 이때 `naite.repair(bundle, version, documents, commit)`을
+  부르면 넘겨준 내용이 새 버전으로 저장됩니다. 깨진 버전은 다른 버전처럼 이력으로 옮겨지고 보관 설정도 적용됩니다.
+  깨진 내용을 되살리지는 못합니다.
 - **SQL로 내용을 볼 수 없습니다.** 문서를 압축해 저장하므로 `psql`에는 바이트만 보입니다. naite로 읽어야 합니다.
 - **vacuum이 중요합니다.** 저장하면 최신 문서 행이 바뀌고 옛 행은 PostgreSQL이 나중에 정리합니다. autovacuum보다 훨씬 빠르게
   저장하면 공간을 몇 배 더 씁니다. 한 번도 정리하지 않은 크기도 결과 원본에 있습니다.

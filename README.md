@@ -25,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.colamong:naite-spring-boot-starter:0.1.0")
+    implementation("io.github.colamong:naite-spring-boot-starter:0.2.0")
     runtimeOnly("org.postgresql:postgresql")
 }
 ```
@@ -44,7 +44,7 @@ dependencies {
 <dependency>
   <groupId>io.github.colamong</groupId>
   <artifactId>naite-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.postgresql</groupId>
@@ -106,8 +106,8 @@ Retention runs after each save, in the same transaction. The latest version alwa
 to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is
 `Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`.
 
-For bundles that nobody saves any more, call `naite.prune(bundle, retention)`. naite has no method that lists the bundles, so
-take the names from your own tables.
+Bundles that nobody saves any more are not cleaned up by themselves. Do that from time to time:
+`naite.bundles().forEach(name -> naite.prune(name, retention))`.
 
 Inside `@Transactional`, naite takes part in your transaction, so your own tables and the new version are saved together or
 not at all.
@@ -115,15 +115,15 @@ not at all.
 ### Without Spring
 
 ```java
-Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.1.0
+Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.2.0
 Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // takes part in your transaction
 Naite fake = Naite.inMemory().build();          // for tests
 ```
 
 `on(connection)` never commits, rolls back or closes; that stays with you. Saving through it needs auto-commit off. The
-in-memory variant has no connections, so it throws `UnsupportedOperationException` there: test code that calls `on` against
-PostgreSQL.
+in-memory variant ignores the connection, which may be null: a save takes effect at once, and a rollback does not undo it.
+Test what has to be rolled back against PostgreSQL.
 
 ## Compared with what you might use today
 
@@ -207,8 +207,9 @@ little about people, so if something here stopped you, [an issue](https://github
 
 - **0.x.** The API may change in minor versions. What 0.1.0 stored stays readable.
 - **Damage is found, not repaired.** If a document of the latest version is damaged, older versions up to the nearest full copy
-  cannot be read either, and saving to the bundle fails with `CorruptedVersionException` until you put the row back from a
-  backup. Damage in an older version does not stop new saves.
+  may be unreadable too, and a `save` that has to read the document fails with `CorruptedVersionException`.
+  `naite.repair(bundle, version, documents, commit)` then saves the content you give it as a new version. The damaged one
+  moves to the history like any other, retention included, but its text does not come back.
 - **Not readable in SQL.** Documents are stored compressed, so `psql` shows bytes. Use naite to read them.
 - **Vacuum matters.** A save replaces the latest documents, and PostgreSQL reclaims the old rows later. A bundle that is saved
   much faster than autovacuum runs takes several times more space; the raw results include sizes without any vacuum.
