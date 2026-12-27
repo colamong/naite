@@ -1,0 +1,743 @@
+{
+  "suite" : "versus",
+  "quick" : false,
+  "measuredAt" : "2026-12-27T20:24:12.892312",
+  "environment" : {
+    "commit" : "v0.3.0-2-g71e4c8e",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 11,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "naite" : 2.699264E7,
+    "opponent" : "envers-default",
+    "opponentValue" : 2.89120256E8,
+    "ratio" : 0.09336128977417618,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "naite" : 2.0447232E7,
+    "opponent" : "envers-default",
+    "opponentValue" : 7.9183872E7,
+    "ratio" : 0.25822470515207946,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "naite" : 9764864.0,
+    "opponent" : "envers-default",
+    "opponentValue" : 2.1594112E7,
+    "ratio" : 0.45220030349013657,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "naite" : 5881856.0,
+    "opponent" : "envers-default",
+    "opponentValue" : 4.395008E7,
+    "ratio" : 0.13383038210624418,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "naite" : 3661824.0,
+    "opponent" : "envers-default",
+    "opponentValue" : 8314880.0,
+    "ratio" : 0.4403940886699507,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "naite" : 4096000.0,
+    "opponent" : "envers-default",
+    "opponentValue" : 1.2443648E7,
+    "ratio" : 0.32916392363396973,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "naite" : 2433024.0,
+    "opponent" : "envers-default",
+    "opponentValue" : 2.2421504E7,
+    "ratio" : 0.10851297040555352,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "naite" : 1458176.0,
+    "opponent" : "envers-default",
+    "opponentValue" : 1.2238848E7,
+    "ratio" : 0.11914323962516733,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "naite" : 1.7768448E7,
+    "opponent" : "envers-default",
+    "opponentValue" : 5.64813824E8,
+    "ratio" : 0.03145894672719625,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "naite" : 1.3459456E7,
+    "opponent" : "envers-default",
+    "opponentValue" : 4.00842752E8,
+    "ratio" : 0.03357789540373179,
+    "atLeast" : false,
+    "limit" : 0.5,
+    "passed" : true
+  }, {
+    "criterion" : 11,
+    "corpus" : "median of 10 histories",
+    "metric" : "size",
+    "naite" : 0.12648681086570576,
+    "opponent" : "best opponent",
+    "opponentValue" : 1.0,
+    "ratio" : 0.12648681086570576,
+    "atLeast" : false,
+    "limit" : 0.25,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 2.699264E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 2.08379904E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 2.89120256E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 3.1219712E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 2.89538048E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 3.13237504E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 5.6819712E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 2.0447232E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 7.9183872E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 1.017856E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 8.1043456E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 1.03612416E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 2.97156608E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 3.2776192E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 2.97156608E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 3.2763904E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 9764864.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 1.9226624E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 2.1594112E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 2.9270016E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 8.5680128E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 1.17030912E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 2.1741568E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 2.8491776E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 8.5680128E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 1.17055488E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 2.2470656E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 2.2470656E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 3.4947072E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 3.497984E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 5881856.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 3.1277056E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 3661824.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 6168576.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 4.395008E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 4.9733632E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 4.411392E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 4.9954816E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 8314880.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 1.1935744E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 8749056.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 1.4286848E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 8519680.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 1.2156928E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 4096000.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 8749056.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 1.4286848E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 8593408.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 4.6104576E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 5.5672832E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 4.6104576E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/docs/contributing",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 5.5689216E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 1.2443648E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 1.7391616E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 1.3303808E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 1.7924096E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 2433024.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 1.3697024E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 2.052096E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 1.3697024E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "spring-batch/spring-batch-docs/modules/ROOT/pages/step",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 2.0529152E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 7004160.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1458176.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 2179072.0,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 2.2421504E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 2.4051712E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 2.58048E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 2.740224E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 1.2238848E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 1.2828672E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 1.294336E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 1.3541376E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 1.5106048E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 1.7440768E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 1.5106048E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 1.744896E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 2.5575424E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 3.0056448E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 2.5575424E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/image-models",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 3.006464E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1.7768448E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 3.82828544E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 5.64813824E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 5.7778176E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 5.64887552E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 5.77847296E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "naite",
+    "value" : 1.3459456E7,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 5.7085952E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 5.8482688E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size, never vacuumed",
+    "contender" : "naite",
+    "value" : 2.77733376E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 5.7085952E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 5.84835072E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "envers-default",
+    "value" : 4.00842752E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "envers-default",
+    "value" : 4.10763264E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "javers-by-document",
+    "value" : 4.07404544E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-document",
+    "value" : 4.18332672E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "javers-by-property",
+    "value" : 4.07404544E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "javers-by-property",
+    "value" : 4.18332672E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size",
+    "contender" : "envers-validity",
+    "value" : 4.00924672E8,
+    "unit" : "B"
+  }, {
+    "corpus" : "opentelemetry-java/CHANGELOG.md",
+    "metric" : "size with application tables",
+    "contender" : "envers-validity",
+    "value" : 4.10853376E8,
+    "unit" : "B"
+  } ]
+}

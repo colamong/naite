@@ -1,0 +1,146 @@
+{
+  "suite" : "versus",
+  "quick" : false,
+  "measuredAt" : "2026-12-27T17:53:12.636935",
+  "environment" : {
+    "commit" : "v0.3.0-1-ge40eee2",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 13,
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "naite" : 100.0,
+    "opponent" : "versions to keep",
+    "opponentValue" : 100.0,
+    "ratio" : 1.0,
+    "atLeast" : true,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 13,
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "naite" : 100.0,
+    "opponent" : "versions to keep",
+    "opponentValue" : 100.0,
+    "ratio" : 1.0,
+    "atLeast" : true,
+    "limit" : 1.0,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "can prune",
+    "contender" : "naite",
+    "value" : 1.0,
+    "unit" : "(1 = yes)"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "contender" : "naite",
+    "value" : 100.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "contender" : "naite",
+    "value" : 100.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "can prune",
+    "contender" : "javers-by-document",
+    "value" : 0.0,
+    "unit" : "(1 = yes)"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "contender" : "javers-by-document",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "contender" : "javers-by-document",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "can prune",
+    "contender" : "javers-by-property",
+    "value" : 0.0,
+    "unit" : "(1 = yes)"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "contender" : "javers-by-property",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "contender" : "javers-by-property",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "can prune",
+    "contender" : "envers-default",
+    "value" : 0.0,
+    "unit" : "(1 = yes)"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "contender" : "envers-default",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "contender" : "envers-default",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "can prune",
+    "contender" : "envers-validity",
+    "value" : 0.0,
+    "unit" : "(1 = yes)"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "contender" : "envers-validity",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "contender" : "envers-validity",
+    "value" : 0.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "readable versions after pruning",
+    "contender" : "versions to keep",
+    "value" : 100.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "comparable versions after pruning",
+    "contender" : "versions to keep",
+    "value" : 100.0,
+    "unit" : "versions"
+  } ]
+}

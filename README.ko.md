@@ -177,26 +177,26 @@ Liveblocks나 Tiptap 같은 호스팅 편집기도 버전을 보관하고 실시
 
 ## 측정값
 
-오픈소스 프로젝트의 실제 문서 이력을 한 컴퓨터와 같은 PostgreSQL에서 쟀습니다. JaVers와 Envers에는 유리한 방식을 썼습니다. 문서
-하나를 엔티티 하나로 두고 바뀐 문서만 저장했습니다. [결과 원본](bench/results), [조건](docs/design.md), 코드가 모두 저장소에
-있습니다. `./gradlew :bench:run --args="versus"`로 다시 잴 수 있습니다.
+오픈소스 프로젝트의 실제 문서 이력을 한 컴퓨터와 같은 PostgreSQL에서 2026-12-27에 0.3.0으로 쟀습니다. JaVers와 Envers에는
+유리한 방식을 썼습니다. 문서 하나를 엔티티 하나로 두고 바뀐 문서만 저장했습니다. [결과 원본](bench/results),
+[조건](docs/design.md), 코드가 모두 저장소에 있습니다. `./gradlew :bench:run --args="versus"`로 다시 잴 수 있습니다.
 
 **크기**는 묶음 하나와 그 이력 전체입니다. 색인과 죽은 행을 포함합니다.
 
 | 이력 | 묶음 | 버전 | naite | 압축한 JSON 복사본 | JaVers | Envers |
 |---|---|---|---|---|---|---|
-| langchain4j tutorials | 541 KB | 100 | **528 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
-| Spring Batch reference | 505 KB | 100 | **406 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
-| OpenTelemetry instrumentation, all docs | 278 KB | 100 | **199 KB** | 5.8 MB | 439 KB | 422 KB |
-| OpenTelemetry instrumentation, contributing guide | 107 KB | 100 | **111 KB** | 3.4 MB | 900 KB | 858 KB |
+| langchain4j tutorials | 541 KB | 100 | **527 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
+| Spring Batch reference | 505 KB | 100 | **399 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
+| OpenTelemetry instrumentation, all docs | 278 KB | 100 | **191 KB** | 5.8 MB | 439 KB | 422 KB |
+| OpenTelemetry instrumentation, contributing guide | 107 KB | 100 | **115 KB** | 3.4 MB | 900 KB | 858 KB |
 | Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
 | OpenTelemetry Java docs | 49 KB | 100 | **72 KB** | 1.7 MB | 171 KB | 162 KB |
 | langchain4j image models | 15 KB | 70 | **48 KB** | 353 KB | 500 KB | 438 KB |
 | langchain4j search engines | 6.5 KB | 52 | **28 KB** | 150 KB | 295 KB | 239 KB |
-| OpenTelemetry instrumentation changelog | 426 KB | 100 | **345 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
-| OpenTelemetry Java changelog | 253 KB | 100 | **261 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
+| OpenTelemetry instrumentation changelog | 426 KB | 100 | **347 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
+| OpenTelemetry Java changelog | 253 KB | 100 | **263 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
 
-JaVers와 Envers 중 작은 쪽의 3%~47%이고 중앙값은 12%입니다.
+JaVers와 Envers 중 작은 쪽의 3%~45%이고 중앙값은 13%입니다.
 
 **속도**는 99번째 백분위수(마이크로초)이고 `naite / JaVers와 Envers 중 빠른 쪽`으로 적었습니다. 작을수록 좋습니다. naite가 이긴
 칸은 굵게 표시했습니다. 비교는 바뀐 문서를 찾아 본문을 읽는 데까지이고, 바뀐 줄을 계산하는 시간은 넣지 않았습니다. 값마다 최대
@@ -204,17 +204,22 @@ JaVers와 Envers 중 작은 쪽의 3%~47%이고 중앙값은 12%입니다.
 
 | 이력 | 저장 | 최신 읽기 | 아무 버전 읽기 | 목록 | 비교 |
 |---|---|---|---|---|---|
-| langchain4j tutorials, 541 KB | 3,265 / 2,785 | 1,015 / 881 | 1,638 / 1,308 | **78 / 79** | 2,486 / 1,858 |
-| OpenTelemetry Java docs, 49 KB | **444 / 470** | 326 / 237 | 470 / 432 | 75 / 74 | **339 / 477** |
-| langchain4j search engines, 6.5 KB | **344 / 648** | 72 / 51 | **167 / 179** | 67 / 64 | **261 / 488** |
-| OpenTelemetry instrumentation changelog, 426 KB | **3,101 / 3,113** | **673 / 681** | 1,656 / 875 | 80 / 74 | 2,286 / 1,440 |
+| langchain4j tutorials, 541 KB | 3,254 / 3,172 | 1,361 / 1,111 | 1,890 / 1,394 | 209 / 194 | 3,127 / 2,353 |
+| OpenTelemetry Java docs, 49 KB | **422 / 460** | 389 / 314 | 500 / 454 | **73 / 74** | **336 / 473** |
+| langchain4j search engines, 6.5 KB | **344 / 420** | 71 / 50 | **166 / 183** | **61 / 61** | **257 / 466** |
+| OpenTelemetry instrumentation changelog, 426 KB | 4,993 / 3,144 | 624 / 598 | 1,264 / 656 | 75 / 68 | 2,210 / 1,399 |
 
-**20개 중 8개를 이겼습니다.** 최신 버전 읽기는 대부분 더 느립니다. 모든 문서의 압축을 풀고 해시를 확인하기 때문입니다. 큰 문서
-하나뿐인 묶음의 옛 버전이 가장 느립니다. 작은 차이를 여러 번 차례로 적용해야 합니다. 원래 목표는 20개를 모두 이기는 것이었습니다.
-몇 퍼센트 차이인 칸이 여럿이라 다시 재면 승패가 바뀔 수 있습니다.
+**20개 중 7개를 이겼습니다.** 그중 하나는 차이가 0.1마이크로초도 되지 않습니다. 최신 버전 읽기는 더 느립니다. 모든 문서의 압축을
+풀고 해시를 확인하기 때문입니다. 큰 문서 하나뿐인 묶음의 옛 버전이 가장 느립니다. 작은 차이를 여러 번 차례로 적용해야 합니다. 원래
+목표는 20개를 모두 이기는 것이었습니다.
 
-**동시 저장**은 연결 16개와 묶음 64개로 압축한 JSON 복사본과 비교했습니다. 초당 저장 횟수가 541KB 묶음에서 1.39배,
-49KB 묶음에서 1.15배이고, 6.5KB 묶음에서는 0.51배로 느립니다. 단순 삽입보다 DB를 한 번 더 왕복하는데,
+같은 측정을 두 번 했고 표에는 첫 번째 값을 실었습니다. 두 번째에는 8개를 이겼고, 20개 중 5개는 승패가 바뀌었습니다. 541KB와
+426KB의 최신 읽기, 541KB·49KB·6.5KB의 목록입니다. 426KB의 저장은 두 번 다 졌지만 두 번째에는 3,074 / 2,968로 차이가 훨씬
+작았습니다. 두 번 모두 이긴 것은 49KB와 6.5KB의 비교와 저장, 6.5KB의 아무 버전 읽기입니다.
+같은 날 먼저 한 두 번의 측정은 macOS 설정 때문에 값이 틀어져 [쓰지 않았습니다](bench/results/README.md).
+
+**동시 저장**은 연결 16개와 묶음 64개로 압축한 JSON 복사본과 비교했습니다. 초당 저장 횟수가 541KB 묶음에서 1.72배,
+49KB 묶음에서 1.31배이고, 6.5KB 묶음에서는 0.51배로 느립니다. 단순 삽입보다 DB를 한 번 더 왕복하는데,
 쓸 내용이 적을수록 이 비용이 크게 드러납니다.
 
 시험에서는 무작위 버전 10만 개를 바이트 단위로 비교하고, 저장된 행을 1만 번 무작위로 망가뜨려 틀린 내용이 한 번도 나오지 않는지
