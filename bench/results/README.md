@@ -1,7 +1,7 @@
 # Raw results
 
 Every full run is kept, including the ones that turned out worse. The numbers in the top-level README come from commit
-`980241d`, except for the size, which comes from `f7f6eb7`. Only the benchmark differs between the two:
+`980241d`, except for the size against JaVers and Envers, which comes from `f7f6eb7`. Only the benchmark differs between the two:
 
 | File | Measured |
 |---|---|

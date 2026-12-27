@@ -194,7 +194,8 @@ the same PostgreSQL for everyone. JaVers and Envers got the setup that favours t
 documents saved. The [raw results](bench/results), the [setup](docs/design.md) (Korean) and all code are here;
 `./gradlew :bench:run --args="versus"` runs it again.
 
-**Size** of one bundle with its whole history, indexes and dead rows included:
+**Size** of one bundle with its whole history, indexes and dead rows included, on average over 50 bundles. The tables are vacuumed
+whenever autovacuum would be due; [without any vacuum](#limits) naite takes several times more:
 
 | History | Bundle | Versions | naite | JSON copies, compressed | JaVers | Envers |
 |---|---|---|---|---|---|---|
@@ -212,7 +213,8 @@ documents saved. The [raw results](bench/results), the [setup](docs/design.md) (
 naite takes 3% to 50% of the smaller of JaVers and Envers, 12% in the median.
 
 **Speed**, 99th percentile in microseconds, as `naite / faster of JaVers and Envers`. Lower is better, bold is a win for naite.
-In parentheses is naite with `naite.head-cache` turned off, where that makes a difference.
+In parentheses is naite with `naite.head-cache` turned off, for the two calls that use it. One connection to a database on the same
+machine, after warming up.
 Comparing means finding the changed documents and loading their text, not computing the changed lines. Each number comes from up
 to 10,000 calls, and from at least 1,000 for slower contenders; the raw results list the counts.
 
@@ -223,22 +225,25 @@ to 10,000 calls, and from at least 1,000 for slower contenders; the raw results 
 | langchain4j search engines, 6.5 KB | **685** (921) / 1,182 | 964 (1,211) / 749 | **983** / 1,062 | 67 / 64 | **263** / 471 |
 | OpenTelemetry instrumentation changelog, 426 KB | **15,753** (16,703) / 18,317 | **572** (832) / 791 | 1,658 / 801 | 78 / 74 | 2,707 / 1,969 |
 
-**naite wins 10 of 20**, and 5 with the cache turned off. We had set out to win all 20. It is slowest for old versions of a
+**naite wins 10 of 20**. With the cache turned off it wins 4 and ties 1. One of the 6 that it no longer wins is noise: reading any
+version at 6.5 KB does not use the cache, but took 1,094 that time. We had set out to win all 20. It is slowest for old versions of a
 single large document, where many small differences have to be applied one after another. The lists differ by 1 to 5 microseconds.
 
-The cache helps because this benchmark reads the same 10 bundles over and over. An application that reads a bundle only now and
-then gets the number in parentheses. At 541 KB and 426 KB, the text of 10 bundles did not quite fit into the 8 MB that the default
-leaves for reading, so the 99th percentile there is a read that naite did not remember. The median shows one that it did:
+The cache helps because this benchmark reads the same 10 bundles over and over. For an application that reads a bundle only now
+and then, expect the number in parentheses. At 541 KB and 426 KB, the text of 10 bundles takes about 10.6 and 8.1 MB by naite's own
+estimate, more than the 8 MB that the default leaves for reading. We did not count hits, but the 99th percentile there is most
+likely a read whose text had to be decompressed again, and the median one that had not:
 
 | Reading the latest version, median | 541 KB | 49 KB | 6.5 KB | 426 KB |
 |---|---|---|---|---|
 | naite | 81 | 35 | 116 | 75 |
-| naite, cache off | 960 | 170 | 197 | 522 |
+| naite, cache off | 959 | 170 | 196 | 521 |
 | faster of JaVers and Envers | 843 | 150 | 122 | 588 |
 
-Other programs were running on the machine, and the numbers for 6.5 KB and for saving at 426 KB suffered most. Every contender takes
-turns in short rounds, so this hits all of them. We ran the benchmark twice and show the first run, as we had decided
-before. naite won 11 in the second, 8 with the cache off. One of the 20 pairs changed sides: the list at 49 KB.
+Other programs were running on the machine, and we did not measure how much they disturbed whom. All contenders take turns in
+short rounds. We ran the benchmark twice and show the first run, as we had decided before. Some times differ a lot between
+the two, for everyone: saving at 426 KB took 3,140 / 3,813 in the second, and reading the latest version at 6.5 KB 90 / 79.
+In the second run naite won 11, and 8 with the cache off. One of the 20 pairs changed sides: the list at 49 KB.
 
 **Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: naite saves 1.81 times as many
 versions per second at 541 KB and 2.21 times at 49 KB, but only 0.73 times at 6.5 KB. With the cache off, when a save needs one
