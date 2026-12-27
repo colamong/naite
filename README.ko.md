@@ -116,8 +116,8 @@ naite.save(bundle, latest.version(), draft);
 남습니다.** `max-age`보다 오래된 버전은 `keep-last` 개수 안에 있어도 지워집니다. Java에서는
 `Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`로 씁니다.
 
-기간은 새 버전으로 바뀐 때부터 셉니다. `90d`로 정하면 최근 90일 동안 한 번이라도 최신이었던 상태로 돌아갈 수 있습니다. 1년 전에
-저장한 문서를 오늘 고쳐도 직전 버전은 90일 동안 남습니다.
+기간은 새 버전으로 바뀐 때부터 셉니다. `keep-last` 없이 `90d`로 정하면 최근 90일 동안 한 번이라도 최신이었던 상태로 돌아갈 수
+있습니다. 1년 전에 저장한 문서를 오늘 고쳐도 직전 버전은 90일 동안 남습니다.
 
 더는 저장하지 않는 묶음은 저절로 정리되지 않습니다. 가끔 직접 정리하세요.
 `naite.bundles().forEach(name -> naite.prune(name, retention))`

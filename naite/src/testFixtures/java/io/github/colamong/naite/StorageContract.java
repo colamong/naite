@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -254,23 +255,44 @@ public abstract class StorageContract {
     @ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
     void keepsEveryVersionThatWasTheLatestWithinTheAge(long seed) {
         Random random = new Random(seed);
-        Naite naite = naite();
         NavigableMap<Long, Instant> savedAt = new TreeMap<>();
         for (int i = 0; i < 40; i++) {
-            clock.advance(Duration.ofMinutes(random.nextInt(5)));
-            long latest = naite.save(bundle, i, Map.of("n", String.valueOf(i)));
-            savedAt.put(latest, clock.instant());
-            clock.advance(Duration.ofMinutes(random.nextInt(5)));
+            clock.advance(Duration.ofNanos(random.nextInt(4000))); // Times are stored in microseconds.
             int count = 1 + random.nextInt(20);
-            Duration age = Duration.ofMinutes(1 + random.nextInt(40));
+            Duration age = Duration.ofNanos(1 + random.nextInt(40_000));
+            Retention retention = Retention.keepLast(count).andMaxAge(age);
+            Naite pruning = newNaite().clock(clock).retention(retention).build();
+            Map<String, String> state = Map.of("n", String.valueOf(i));
+            int way = i == 0 ? 0 : random.nextInt(3);
 
-            naite.prune(bundle, Retention.keepLast(count).andMaxAge(age));
+            long latest = way == 1 ? pruning.repair(bundle, i, state, Commit.none())
+                    : way == 2 ? naite().save(bundle, i, state)
+                    : pruning.save(bundle, i, state);
+            savedAt.put(latest, clock.instant().truncatedTo(ChronoUnit.MICROS));
+            if (way == 2) {
+                clock.advance(Duration.ofNanos(random.nextInt(4000)));
+                naite().prune(bundle, retention);
+            }
 
-            Instant start = clock.instant().minus(age);
+            Instant start = clock.instant().truncatedTo(ChronoUnit.MICROS).minus(age);
             savedAt.keySet().removeIf(version -> version <= latest - count
                     || version < latest && savedAt.get(version + 1).isBefore(start));
-            assertThat(numbers(naite, bundle)).containsExactlyElementsOf(savedAt.descendingKeySet());
+            assertThat(numbers(naite(), bundle)).containsExactlyElementsOf(savedAt.descendingKeySet());
         }
+    }
+
+    @Test
+    void keepsTheVersionThatASaveReplacesForTheShortestAge() {
+        withVersions(1);
+        Naite naite = newNaite().clock(clock).retention(Retention.maxAge(Duration.ofNanos(1))).build();
+
+        clock.advance(Duration.ofSeconds(1).plusNanos(900));
+        naite.save(bundle, 1, Map.of("n", "2"));
+        assertThat(numbers(naite, bundle)).containsExactly(2L, 1L);
+
+        clock.advance(Duration.ofSeconds(1));
+        naite.repair(bundle, 2, Map.of("n", "3"), Commit.none());
+        assertThat(numbers(naite, bundle)).containsExactly(3L, 2L);
     }
 
     @Test

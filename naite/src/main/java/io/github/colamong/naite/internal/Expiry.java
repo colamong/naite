@@ -4,6 +4,7 @@ import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.spi.Head;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Turns a retention age into a point in time.
@@ -18,13 +19,14 @@ public final class Expiry {
 
     private Expiry() {}
 
-    /** Versions replaced before this moment are too old. */
+    /** Versions replaced before this moment are too old. It is in microseconds, like the times of the versions. */
     public static Instant start(Retention retention, Instant now) {
         if (retention.age().isEmpty()) {
             return BEFORE_ALL_VERSIONS;
         }
         try {
-            Instant oldest = now.minus(retention.age().get());
+            Instant oldest = now.truncatedTo(ChronoUnit.MICROS)
+                    .minus(retention.age().get().truncatedTo(ChronoUnit.MICROS));
             return oldest.isBefore(BEFORE_ALL_VERSIONS) ? BEFORE_ALL_VERSIONS : oldest;
         } catch (DateTimeException | ArithmeticException e) {
             return BEFORE_ALL_VERSIONS; // The age reaches back before Instant.MIN.

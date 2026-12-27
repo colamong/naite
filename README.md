@@ -119,8 +119,8 @@ Retention runs after each save, in the same transaction. The latest version alwa
 to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is
 `Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`.
 
-The age of a version counts from the save that replaced it. With `90d`, you can go back to every state that was the latest at
-some time in the last 90 days, even if it had been saved a year before.
+The age of a version counts from the save that replaced it. With `90d` and no `keep-last`, you can go back to every state
+that was the latest at some time in the last 90 days, even if it had been saved a year before.
 
 Bundles that nobody saves any more are not cleaned up by themselves. Do that from time to time:
 `naite.bundles().forEach(name -> naite.prune(name, retention))`.
