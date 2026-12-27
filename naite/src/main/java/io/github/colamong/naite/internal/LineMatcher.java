@@ -42,7 +42,6 @@ final class LineMatcher {
     private final BitSet changedBefore = new BitSet();
     private final BitSet changedAfter = new BitSet();
     private final int maxSteps;
-    private boolean gaveUp;
 
     /** How far each diagonal has come, seen from the start and from the end. Index {@code middle} is the diagonal 0. */
     private final int[] forward;
@@ -82,40 +81,60 @@ final class LineMatcher {
     static Unmatched compare(int[] before, int[] after, int maxSteps) {
         LineMatcher matcher = new LineMatcher(before, after, maxSteps);
         Region everything = matcher.withoutCommonEnds(new Region(0, before.length, 0, after.length));
-        Unmatched undivided = matcher.unmatched(List.of(everything));
-        if (!matcher.gaveUp) {
-            return undivided;
+        if (everything.isOneSided()) {
+            return matcher.unmatched(List.of(everything), Integer.MAX_VALUE);
         }
-        LineMatcher divider = new LineMatcher(before, after, maxSteps);
-        List<Region> parts = divider.betweenUniqueLines(everything);
-        if (parts.size() == 1) {
-            return undivided;
+        Optional<Point> meeting = matcher.meeting(everything);
+        if (meeting.isPresent()) { // Each part needs fewer steps than the whole, so no search gives up from here on.
+            return matcher.unmatched(everything.splitAt(meeting.get()), Integer.MAX_VALUE);
         }
-        Unmatched divided = divider.unmatched(parts);
+        int[] unique = matcher.uniqueOnBothSides(everything);
+        if (unique.length == 0) {
+            return matcher.unmatched(List.of(everything), Integer.MAX_VALUE);
+        }
+        Unmatched divided = matcher.unmatched(matcher.between(unique, everything), Integer.MAX_VALUE);
+        if (unique.length == everything.shorterSide()) {
+            return divided; // No other line has a partner, so pairing up the most unique lines is the best there is.
+        }
+        Unmatched undivided =
+                new LineMatcher(before, after, maxSteps).unmatched(List.of(everything), divided.lines());
         return divided.lines() <= undivided.lines() ? divided : undivided;
     }
 
     /** The lines from {@code x} to {@code endX} before, and from {@code y} to {@code endY} after. */
-    private record Region(int x, int endX, int y, int endY) {}
+    private record Region(int x, int endX, int y, int endY) {
+
+        boolean isOneSided() {
+            return x == endX || y == endY;
+        }
+
+        int shorterSide() {
+            return Math.min(endX - x, endY - y);
+        }
+
+        /** Returns the last part first. */
+        List<Region> splitAt(Point point) {
+            return List.of(
+                    new Region(x + point.x, endX, y + point.y, endY), new Region(x, x + point.x, y, y + point.y));
+        }
+    }
 
     /** How many lines on each side belong to the first part of a region. */
     private record Point(int x, int y) {}
 
-    /** Compares each region on its own. */
-    private Unmatched unmatched(List<Region> separate) {
+    /** Compares each region on its own. Stops early, with an incomplete result, at more than {@code enough} changes. */
+    private Unmatched unmatched(List<Region> separate, int enough) {
         Deque<Region> regions = new ArrayDeque<>(separate);
-        while (!regions.isEmpty()) {
+        long changes = 0;
+        while (!regions.isEmpty() && changes <= enough) {
             Region region = withoutCommonEnds(regions.pop());
-            if (region.x == region.endX || region.y == region.endY) {
+            if (region.isOneSided()) {
                 changedBefore.set(region.x, region.endX);
                 changedAfter.set(region.y, region.endY);
+                changes += region.endX - region.x + region.endY - region.y;
                 continue;
             }
-            Point split = meeting(region).orElseGet(() -> farthest(region));
-            int x = region.x + split.x;
-            int y = region.y + split.y;
-            regions.push(new Region(x, region.endX, y, region.endY));
-            regions.push(new Region(region.x, x, region.y, y));
+            region.splitAt(meeting(region).orElseGet(() -> farthest(region))).forEach(regions::push);
         }
         return new Unmatched(changedBefore, changedAfter);
     }
@@ -179,7 +198,6 @@ final class LineMatcher {
                 }
             }
         }
-        gaveUp = true;
         return Optional.empty();
     }
 
@@ -235,20 +253,25 @@ final class LineMatcher {
         return lines > 0 || lines == 0 && Math.abs(point.x - point.y) < Math.abs(other.x - other.y);
     }
 
-    /** Pairs up the most lines that occur once on each side and are in the same order, and returns what is between. */
-    private List<Region> betweenUniqueLines(Region region) {
+    /** Returns the positions before of the lines that occur once on each side of the region. */
+    private int[] uniqueOnBothSides(Region region) {
         Map<Integer, Integer> uniqueAfter = uniqueLines(after, region.y, region.endY);
         Map<Integer, Integer> uniqueBefore = uniqueLines(before, region.x, region.endX);
-        int[] candidates = IntStream.range(region.x, region.endX)
+        return IntStream.range(region.x, region.endX)
                 .filter(x -> uniqueBefore.containsKey(before[x]) && uniqueAfter.containsKey(before[x]))
                 .toArray();
-        int[] partners = Arrays.stream(candidates).map(x -> uniqueAfter.get(before[x])).toArray();
+    }
+
+    /** Pairs up the most of the unique lines that are in the same order, and returns what is between. */
+    private List<Region> between(int[] unique, Region region) {
+        Map<Integer, Integer> uniqueAfter = uniqueLines(after, region.y, region.endY);
+        int[] partners = Arrays.stream(unique).map(x -> uniqueAfter.get(before[x])).toArray();
         List<Region> regions = new ArrayList<>();
         int x = region.x;
         int y = region.y;
         for (int i : longestIncreasing(partners)) {
-            regions.add(new Region(x, candidates[i], y, partners[i]));
-            x = candidates[i] + 1;
+            regions.add(new Region(x, unique[i], y, partners[i]));
+            x = unique[i] + 1;
             y = partners[i] + 1;
         }
         regions.add(new Region(x, region.endX, y, region.endY));
