@@ -11,6 +11,7 @@ javers = "7.14.2"
 hibernate = "7.4.18.Final"
 spring-boot = "4.1.4"
 publish = "0.37.0"
+japicmp = "0.4.6"
 
 [libraries]
 zstd = { module = "com.github.luben:zstd-jni", version.ref = "zstd" }
@@ -31,3 +32,4 @@ spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test
 
 [plugins]
 publish = { id = "com.vanniktech.maven.publish", version.ref = "publish" }
+japicmp = { id = "me.champeau.gradle.japicmp", version.ref = "japicmp" }

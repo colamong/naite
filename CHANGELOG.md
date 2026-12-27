@@ -12,6 +12,7 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   returning the right text without looking at them.
 - For storages of your own: `ContentHint.stored()` asks for what is stored, `withHeadCache` and `forget` are new and do nothing
   unless you implement them, and `write` may run its function more than once.
+- GitHub attests which commit and workflow built the released files. [SECURITY.md](SECURITY.md) shows how to check it.
 
 ## 0.3.0 (2026-12-27)
 

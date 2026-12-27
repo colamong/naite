@@ -21,6 +21,8 @@ Tests that need the database fail when `NAITE_TEST_JDBC_URL` is not set. Add `-P
 
 - A bug fix starts with a test that fails.
 - What naite wrote once, every later version must read. `FormatV1Test` guards that.
+- Code that was compiled against the last release must still run. `./gradlew checkApi` compares the public API, and is part of
+  `check`. Before 1.0 a minor version may break it, if CHANGELOG.md says how to change your code.
 - naite never puts the content of a document into an exception message.
 - A change that claims to be faster or smaller comes with numbers from the benchmarks:
 

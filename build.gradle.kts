@@ -1,7 +1,9 @@
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import me.champeau.gradle.japicmp.JapicmpTask
 
 plugins {
     alias(libs.plugins.publish) apply false
+    alias(libs.plugins.japicmp) apply false
 }
 
 // Tests that need PostgreSQL fail without it, unless -PskipDb says that this is intended.
@@ -15,6 +17,23 @@ subprojects {
         outputs.doNotCacheIf("the tests use a database") { !skipDb }
     }
     plugins.withId("com.vanniktech.maven.publish") {
+        val baseline = configurations.detachedConfiguration(
+            dependencies.create("io.github.colamong:${project.name}:${providers.gradleProperty("apiBaseline").get()}@jar"))
+        val checkApi = tasks.register<JapicmpTask>("checkApi") {
+            group = "verification"
+            description = "Fails if code that was compiled against the last release would break."
+            oldClasspath.from(baseline)
+            newClasspath.from(tasks.named<Jar>("jar"))
+            onlyModified = true
+            onlyBinaryIncompatibleModified = true
+            ignoreMissingClasses = true
+            packageExcludes = listOf("io.github.colamong.naite.internal")
+            // Only Spring creates it, and each new setting adds a parameter to its constructor.
+            classExcludes = listOf("io.github.colamong.naite.spring.NaiteProperties")
+            txtOutputFile = layout.buildDirectory.file("reports/api.txt")
+            failOnModification = true
+        }
+        tasks.named("check") { dependsOn(checkApi) }
         extensions.configure<MavenPublishBaseExtension> {
             publishToMavenCentral()
             // Maven Central wants signatures. Building the artifacts must work without the key.
