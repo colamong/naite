@@ -2,7 +2,7 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-27)
 
 - `naite.diff(before, after)` compares any two maps of documents, so you can show what a draft changes before you save it.
 - `maxDocumentBytes` and `maxBundleBytes`, or `naite.limits.document-size` and `naite.limits.bundle-size`, lower the limits of
