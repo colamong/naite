@@ -16,9 +16,10 @@ grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" CHANGELOG.md \
 [ -n "$(scripts/release-notes.sh "$version" | tr -d '[:space:]')" ] || problems+=("CHANGELOG.md says nothing about $version")
 
 for readme in README.md README.ko.md; do
-  others="$(grep -oE "(io\.github\.colamong:naite[a-z-]*:|<version>)[0-9]+\.[0-9]+\.[0-9]+" "$readme" \
-    | grep -vE "[:>]${version//./\\.}$" | tr '\n' ' ' || true)"
-  [ -z "$others" ] || problems+=("$readme installs another version: $others")
+  for before in "naite-spring-boot-starter:" "naite:" "<version>"; do
+    found="$(grep -oE "(io\.github\.colamong:)?${before}[0-9][^\"< ]*" "$readme" | sed "s/.*[:>]//" | sort -u | tr '\n' ' ' || true)"
+    [ "$found" = "$version " ] || problems+=("$readme has '$before' with '${found% }', not $version")
+  done
 done
 
 if [ ${#problems[@]} -gt 0 ]; then

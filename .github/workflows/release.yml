@@ -3,6 +3,9 @@ name: release
 # A tag vX.Y.Z checks and tests the commit, uploads it to Maven Central, adds the artifacts to the Maven repository on
 # the gh-pages branch and creates the GitHub release. Maven Central comes first, because it can refuse an upload. It is
 # left out unless the repository variable MAVEN_CENTRAL is "true".
+#
+# If only the last job fails, use "Re-run failed jobs". Running all jobs again would upload the version a second time, and
+# Maven Central refuses that once the version is public.
 on:
   push:
     tags: ["v*"]
