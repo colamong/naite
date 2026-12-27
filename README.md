@@ -108,7 +108,7 @@ Good to know:
 | `naite.retention.min-versions` | none | Keeps this many of the newest versions even if `max-age` has passed |
 | `naite.limits.document-size` | `16MB` | Refuses to save or compare a new or changed document that is longer. Can only be lowered |
 | `naite.limits.bundle-size` | `64MB` | The same for all documents of a bundle together. Can only be lowered |
-| `naite.head-cache` | `16MB` | How much memory remembers latest versions, so that the database need not send them again. `0` turns it off |
+| `naite.head-cache` | `16MB` | How much memory remembers latest versions, so that they need not be sent and decompressed again. `0` turns it off |
 
 **If people you do not trust send you documents, lower the limits**, for example to `1MB` and `10MB`. They also bound how
 long a comparison takes: documents made to be slow, with one letter per line, took about 3 seconds for a 10 MB bundle with

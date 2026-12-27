@@ -38,7 +38,8 @@ class SeveralServersTest extends StorageContract {
     }
 
     private static BundleStorage takingTurns() {
-        List<PostgresStorage> servers = Stream.generate(() -> new PostgresStorage(DATABASE.dataSource()))
+        List<BundleStorage> servers = Stream.generate(
+                        () -> new PostgresStorage(DATABASE.dataSource()).withHeadCache(1 << 20))
                 .limit(SERVERS)
                 .toList();
         AtomicInteger calls = new AtomicInteger();

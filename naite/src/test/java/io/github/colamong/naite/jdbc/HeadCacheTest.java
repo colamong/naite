@@ -12,9 +12,12 @@ import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Retention;
+import io.github.colamong.naite.Snapshot;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.TestDatabase;
 import io.github.colamong.naite.VersionConflictException;
+import io.github.colamong.naite.internal.KnownText;
+import io.github.colamong.naite.internal.RecentlyUsed;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadDoc;
 import java.sql.Connection;
@@ -24,6 +27,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -208,6 +212,33 @@ class HeadCacheTest {
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> forgetful.latest(bundle));
     }
 
+    /** A string that was decoded again would be another object. */
+    @Test
+    void decodesTheTextOfAVersionOnce() {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        String text = text(naite);
+
+        assertThat(text(naite)).isSameAs(text);
+        assertThat(text(forgetful)).isEqualTo(text).isNotSameAs(text(forgetful));
+
+        other.save(bundle, 1, Map.of("a", "2"), Commit.by("someone").message("else"));
+        Snapshot second = naite.latest(bundle).orElseThrow();
+        assertThat(second.documents()).isEqualTo(Map.of("a", "2"));
+
+        // The same text again, but not the same version.
+        other.save(bundle, 2, Map.of("a", "2"), Commit.by("me"));
+        Snapshot third = naite.latest(bundle).orElseThrow();
+        assertThat(third).isEqualTo(forgetful.latest(bundle).orElseThrow());
+        assertThat(third.version()).isEqualTo(3);
+        assertThat(third.author()).contains("me");
+        assertThat(third.message()).isEmpty();
+        assertThat(third.documents().get("a")).isSameAs(second.documents().get("a"));
+    }
+
+    private String text(Naite reader) {
+        return reader.latest(bundle).orElseThrow().documents().get("a");
+    }
+
     @Test
     void readsAgainOnceDamagedRowsArePutRight() throws SQLException {
         naite.save(bundle, 0, Map.of("a", "1"));
@@ -263,7 +294,7 @@ class HeadCacheTest {
 
     @Test
     void keepsWhatWasUsedLast() {
-        HeadCache cache = new HeadCache(3 * (head(1_000).bytes() + KnownHead.bytes("a")));
+        RecentlyUsed<KnownHead> cache = cache(3 * (head(1_000).bytes() + RecentlyUsed.bytes("a")));
         for (String name : List.of("a", "b", "c")) {
             cache.put(name, head(1_000));
         }
@@ -295,11 +326,29 @@ class HeadCacheTest {
                 new KnownHead(1, head, List.of(new HeadDoc(1, key, new byte[32], 0, 0)), Map.of(1, new byte[0]));
         assertThat(known.bytes()).isGreaterThan(3_000);
 
-        HeadCache cache = new HeadCache(head(0).bytes() + 1_000);
+        RecentlyUsed<KnownHead> cache = cache(head(0).bytes() + 1_000);
         cache.put("short", head(0));
         cache.put("n".repeat(1_000), head(0));
         assertThat(cache.get("n".repeat(1_000))).isNull();
         assertThat(cache.get("short")).isNotNull();
+    }
+
+    @Test
+    void countsWhatTheTextTakesInMemory() {
+        naite.save(bundle, 0, Map.of("ascii", "a".repeat(10_000)));
+        assertThat(knownText().bytes()).isBetween(10_000L, 11_000L);
+        naite.save(bundle, 1, Map.of("korean", "글".repeat(10_000)));
+        assertThat(knownText().bytes()).isBetween(20_000L, 21_000L);
+    }
+
+    private KnownText knownText() {
+        return KnownText.of(
+                new PostgresStorage(DATABASE.dataSource()).load(bundle, OptionalLong.empty()).orElseThrow(),
+                forgetful.latest(bundle).orElseThrow());
+    }
+
+    private static RecentlyUsed<KnownHead> cache(long maxBytes) {
+        return new RecentlyUsed<>(maxBytes, KnownHead::bytes);
     }
 
     private static KnownHead head(int bytes) {

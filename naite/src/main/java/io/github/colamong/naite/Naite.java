@@ -4,7 +4,9 @@ import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Edit;
 import io.github.colamong.naite.internal.Expiry;
 import io.github.colamong.naite.internal.HeadRepair;
+import io.github.colamong.naite.internal.KnownText;
 import io.github.colamong.naite.internal.Limits;
+import io.github.colamong.naite.internal.RecentlyUsed;
 import io.github.colamong.naite.internal.SizeLimits;
 import io.github.colamong.naite.internal.VersionRestorer;
 import io.github.colamong.naite.internal.VersionWriter;
@@ -40,12 +42,19 @@ public final class Naite {
     private final Clock clock;
     private final Optional<Retention> retention;
     private final SizeLimits limits;
+    private final RecentlyUsed<KnownText> latestTexts;
 
-    private Naite(BundleStorage storage, Clock clock, Optional<Retention> retention, SizeLimits limits) {
+    private Naite(
+            BundleStorage storage,
+            Clock clock,
+            Optional<Retention> retention,
+            SizeLimits limits,
+            RecentlyUsed<KnownText> latestTexts) {
         this.storage = storage;
         this.clock = clock;
         this.retention = retention;
         this.limits = limits;
+        this.latestTexts = latestTexts;
     }
 
     /**
@@ -54,7 +63,7 @@ public final class Naite {
      * @see #createSchema(DataSource)
      */
     public static Builder jdbc(DataSource dataSource) {
-        return using(new PostgresStorage(dataSource));
+        return using(new PostgresStorage(dataSource)).headCacheBytes(Builder.DEFAULT_HEAD_CACHE_BYTES);
     }
 
     /** Creates the tables in the current schema if they do not exist. Existing tables are left as they are. */
@@ -142,7 +151,17 @@ public final class Naite {
     /** Reads the latest version, or nothing if the bundle does not exist. */
     public Optional<Snapshot> latest(String bundle) {
         Limits.bundleName(bundle);
-        return named(bundle, () -> storage.load(bundle, OptionalLong.empty()).map(VersionRestorer::restore));
+        return named(bundle, () -> storage.load(bundle, OptionalLong.empty()).map(stored -> decode(bundle, stored)));
+    }
+
+    private Snapshot decode(String bundle, StoredVersion latest) {
+        KnownText known = latestTexts.get(bundle);
+        if (known != null && known.belongsTo(latest.head())) {
+            return known.at(latest.head());
+        }
+        Snapshot snapshot = VersionRestorer.restore(latest);
+        latestTexts.put(bundle, KnownText.of(latest, snapshot));
+        return snapshot;
     }
 
     /**
@@ -276,7 +295,7 @@ public final class Naite {
      * @throws UnsupportedOperationException if a storage of your own does not support it
      */
     public Naite on(Connection connection) {
-        return new Naite(storage.on(connection), clock, retention, limits);
+        return new Naite(storage.on(connection), clock, retention, limits, latestTexts);
     }
 
     private long write(String bundle, long expectedVersion, Edit edit, SizeLimits limits, Commit commit) {
@@ -340,10 +359,13 @@ public final class Naite {
 
     public static final class Builder {
 
+        private static final long DEFAULT_HEAD_CACHE_BYTES = 16L << 20;
+
         private BundleStorage storage;
         private Clock clock = Clock.systemUTC();
         private Optional<Retention> retention = Optional.empty();
         private SizeLimits limits = SizeLimits.HIGHEST;
+        private long textCacheBytes = DEFAULT_HEAD_CACHE_BYTES / 2;
 
         private Builder(BundleStorage storage) {
             if (storage == null) {
@@ -391,19 +413,23 @@ public final class Naite {
 
         /**
          * How much memory to use to remember the latest versions of the bundles that were used last. The default is
-         * 16 MiB, and 0 turns it off. A latest version that is remembered need not be sent again, which makes saving and
-         * reading faster. The database still decides what the latest version is, so other servers may write too.
+         * 16 MiB, and 0 turns it off. A latest version that is remembered need not be sent and decompressed again, which
+         * makes saving and reading faster. The database still decides what the latest version is, so other servers may
+         * write too.
          */
         public Builder headCacheBytes(long bytes) {
             if (bytes < 0) {
                 throw new IllegalArgumentException("the size of the head cache must not be negative");
             }
-            this.storage = storage.withHeadCache(bytes);
+            // Half for reading, which needs the text, and half for saving, which needs the documents as they are stored.
+            this.textCacheBytes = bytes / 2;
+            this.storage = storage.withHeadCache(bytes - textCacheBytes);
             return this;
         }
 
         public Naite build() {
-            return new Naite(storage, clock, retention, limits);
+            return new Naite(
+                    storage, clock, retention, limits, new RecentlyUsed<>(textCacheBytes, KnownText::bytes));
         }
     }
 }

@@ -5,6 +5,7 @@ import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
+import io.github.colamong.naite.internal.RecentlyUsed;
 import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Cutoff;
@@ -34,8 +35,6 @@ public final class PostgresStorage implements BundleStorage {
 
     static final String SERIALIZATION_FAILURE = "40001";
     private static final String NOT_NULL_VIOLATION = "23502";
-
-    private static final long DEFAULT_HEAD_CACHE_BYTES = 16L << 20;
 
     private static final char HEAD = 'b';
     private static final char DOCUMENT = 'd';
@@ -102,25 +101,30 @@ public final class PostgresStorage implements BundleStorage {
     private static final String BUNDLES = "SELECT name FROM naite_bundle WHERE name > ? ORDER BY name LIMIT ?";
 
     private final Transactions transactions;
-    private final HeadCache cache;
+    private final RecentlyUsed<KnownHead> cache;
 
+    /** Remembers no versions, unless {@link #withHeadCache} asks for it. */
     public PostgresStorage(DataSource dataSource) {
         if (dataSource == null) {
             throw new IllegalArgumentException("data source must not be null");
         }
         this.transactions = Transactions.owned(dataSource);
-        this.cache = new HeadCache(DEFAULT_HEAD_CACHE_BYTES);
+        this.cache = cache(0);
     }
 
-    private PostgresStorage(Transactions transactions, HeadCache cache) {
+    private PostgresStorage(Transactions transactions, RecentlyUsed<KnownHead> cache) {
         this.transactions = transactions;
         this.cache = cache;
+    }
+
+    private static RecentlyUsed<KnownHead> cache(long maxBytes) {
+        return new RecentlyUsed<>(maxBytes, KnownHead::bytes);
     }
 
     /** Has no effect inside a transaction of the caller: nobody else may see what it saved before it commits. */
     @Override
     public BundleStorage withHeadCache(long maxBytes) {
-        return transactions.commits() ? new PostgresStorage(transactions, new HeadCache(maxBytes)) : this;
+        return transactions.commits() ? new PostgresStorage(transactions, cache(maxBytes)) : this;
     }
 
     @Override
@@ -133,7 +137,7 @@ public final class PostgresStorage implements BundleStorage {
         if (connection == null) {
             throw new IllegalArgumentException("connection must not be null");
         }
-        return new PostgresStorage(Transactions.joined(connection), new HeadCache(0));
+        return new PostgresStorage(Transactions.joined(connection), cache(0));
     }
 
     @Override

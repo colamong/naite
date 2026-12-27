@@ -1,5 +1,6 @@
 package io.github.colamong.naite.jdbc;
 
+import io.github.colamong.naite.internal.RecentlyUsed;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -15,7 +16,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The latest version of a bundle as it was read or saved. It never changes, so threads can share it.
+ * The latest version of a bundle as it was read or saved. It never changes, so threads can share it. But it may be out of
+ * date at any time, because other servers write too, so whoever uses it has to let the database check it.
  *
  * @param id the row of the bundle
  * @param contents the compressed content by document id, possibly of some documents only
@@ -100,17 +102,12 @@ record KnownHead(long id, Head head, List<HeadDoc> docs, Map<Integer, byte[]> co
         return contents;
     }
 
-    /** The most that the text can take in memory. */
-    static long bytes(String text) {
-        return 2L * text.length();
-    }
-
     long bytes() {
         long bytes = BYTES_PER_BUNDLE + (long) BYTES_PER_DOCUMENT * docs.size();
-        bytes += head.commit().author().map(KnownHead::bytes).orElse(0L);
-        bytes += head.commit().message().map(KnownHead::bytes).orElse(0L);
+        bytes += head.commit().author().map(RecentlyUsed::bytes).orElse(0L);
+        bytes += head.commit().message().map(RecentlyUsed::bytes).orElse(0L);
         for (HeadDoc doc : docs) {
-            bytes += bytes(doc.key());
+            bytes += RecentlyUsed.bytes(doc.key());
         }
         for (byte[] content : contents.values()) {
             bytes += content.length;

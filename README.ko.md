@@ -105,7 +105,7 @@ naite.save(bundle, latest.version(), draft);
 | `naite.retention.min-versions` | 없음 | `max-age`가 지났어도 최근 버전을 이만큼 남깁니다 |
 | `naite.limits.document-size` | `16MB` | 새로 넣거나 고친 문서가 이보다 길면 저장과 비교를 거부합니다. 낮출 수만 있습니다 |
 | `naite.limits.bundle-size` | `64MB` | 묶음의 문서를 모두 합친 크기에 같은 제한을 겁니다. 낮출 수만 있습니다 |
-| `naite.head-cache` | `16MB` | 최신 버전을 기억하는 데 쓸 메모리입니다. DB가 같은 내용을 다시 보내지 않아도 됩니다. `0`이면 끕니다 |
+| `naite.head-cache` | `16MB` | 최신 버전을 기억하는 데 쓸 메모리입니다. 같은 내용을 다시 받아 압축을 풀지 않아도 됩니다. `0`이면 끕니다 |
 
 **모르는 사람이 올린 문서를 받는다면 제한을 낮추세요.** 예를 들어 `1MB`와 `10MB`로 정합니다. 비교에 걸리는 시간도 함께 줄어듭니다.
 일부러 느리게 만든 문서(한 글자 줄로만 채움)를 M 시리즈 Mac에서 재면 10MB 묶음에 `toUnifiedDiff()`는 약 3초, 문서마다 `lines()`를
