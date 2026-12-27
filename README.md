@@ -73,6 +73,18 @@ try {
 }
 ```
 
+To show what would change before you save it, compare the documents themselves:
+
+```java
+Snapshot latest = naite.latest(bundle).orElseThrow();
+BundleDiff diff = BundleDiff.between(latest.documents(), draft); // reads and saves nothing
+
+// Once it is approved. If someone saved in the meantime, this throws a VersionConflictException.
+naite.save(bundle, latest.version(), draft);
+```
+
+`between` compares any two maps: a draft with an old version, two drafts, or `Map.of()` with the first version.
+
 Good to know:
 
 - `versions` lists the newest first, with `version()`, `createdAt()`, `author()` and `message()`.

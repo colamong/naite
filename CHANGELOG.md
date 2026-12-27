@@ -2,6 +2,17 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
+## 0.3.0 (unreleased)
+
+- `BundleDiff.between` compares any two maps of documents, so you can show what a draft changes before you save it.
+- **Breaking:** `BundleDiff` has no `before()` and `after()` any more. They repeated the versions that you had passed to
+  `Naite.diff`.
+- Comparing large documents that differ a lot takes milliseconds instead of seconds: 10 ms instead of 2.3 s for 20,000 lines
+  in another order. Where two documents differ in very many places, more lines than necessary may count as changed.
+- naite no longer depends on `java-diff-utils`.
+
+The tables and the format are the same as in 0.1.0.
+
 ## 0.2.0 (2026-12-27)
 
 - `Naite.repair` saves a new version when the latest one is damaged. Before, a bundle could reach a state in which every save failed.

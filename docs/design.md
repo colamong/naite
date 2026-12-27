@@ -165,7 +165,8 @@ CREATE TABLE naite_history (             -- 지난 버전. 버전당 한 행
 
 - 최신 읽기는 버전 번호와 내용을 한 번에 돌려준다. 번호를 따로 물은 뒤 읽으면 그사이 버전이 바뀔 수 있다.
 - 목록은 버전 번호, 저장 시각, 작성자, 설명을 최신부터 돌려준다. 개수와 시작 버전을 정해 나눠 읽을 수 있다.
-- 비교는 두 버전을 읽어 키마다 추가·삭제·변경을 가린다. 옛 버전을 복원하는 길에 새 버전이 있으면 한 번만 읽고, 바뀌지 않은 문서는 한 번만 푼다. 해시는 두 버전 모두 확인한다. 변경에는 양쪽 본문과 줄 단위 차이가 들어간다. unified diff 문자열로도 뽑을 수 있다. 줄 비교는 `java-diff-utils`(Apache-2.0)에 맡긴다.
+- 비교는 두 버전을 읽어 키마다 추가·삭제·변경을 가린다. 옛 버전을 복원하는 길에 새 버전이 있으면 한 번만 읽고, 바뀌지 않은 문서는 한 번만 푼다. 해시는 두 버전 모두 확인한다. 변경에는 양쪽 본문과 줄 단위 차이가 들어간다. unified diff 문자열로도 뽑을 수 있다. 저장하지 않은 문서와의 비교는 `BundleDiff.between`이 한다. 문서 묶음 두 개만 받으므로 DB를 읽지 않고, 버전 비교도 같은 함수를 쓴다(0.3.0).
+- 줄 비교는 Myers의 선형 공간 알고리즘을 직접 구현했다. 구간마다 512줄까지의 차이는 최소로 찾는다. 그보다 많으면 양쪽에 한 번씩만 나오는 줄로 구간을 나누고, 그래도 많으면 가장 멀리 간 곳에서 끊는다. 그래서 시간이 차이의 수가 아니라 문서 길이에 비례한다. 전에 쓰던 `java-diff-utils`는 2만 줄이 뒤섞인 문서에 2초 넘게 걸렸고 중간에 멈출 방법이 없었다(0.3.0).
 - 복원은 옛 버전의 내용으로 **새 버전을 만든다.** 이력을 되감지 않으므로 복원도 다시 되돌릴 수 있다. 저장과 같은 충돌 검사를 한다.
 
 ### 6.4 보관 정리
@@ -210,6 +211,7 @@ Optional<Snapshot>  latest   = naite.latest("user-42");        // 번호, 저장
 Snapshot            old      = naite.read("user-42", v1);
 List<VersionInfo>   versions = naite.versions("user-42");      // 번호, 시각, 작성자, 설명
 BundleDiff          diff     = naite.diff("user-42", v1, v2);  // Added · Removed · Modified(줄 단위)
+BundleDiff          preview  = BundleDiff.between(old.documents(), draft); // 저장하지 않은 문서와 비교
 long                v3       = naite.restore("user-42", v1, v2); // v1 내용으로 새 버전. 기대 버전 v2
 long                v4       = naite.repair("user-42", v3, state, Commit.none()); // 최신이 깨졌을 때
 List<String>        names    = naite.bundles();                // 이름순. bundles(after, limit)로 나눠 읽기
@@ -266,7 +268,7 @@ payload에 적힌 크기도 이 제한으로 확인한 뒤 메모리를 잡는�
 
 - 메모리용도 같은 부호화와 복원 코드를 쓴다. 저장 형식의 결함을 DB 없이 찾을 수 있다.
 - `BundleStorage`는 공개하지만 1.0 전에는 바뀔 수 있다고 적는다.
-- 핵심부의 실행 의존성은 `zstd-jni`와 `java-diff-utils`다. PostgreSQL 드라이버는 쓰는 쪽이 넣는다.
+- 핵심부의 실행 의존성은 `zstd-jni` 하나다. `java-diff-utils`는 줄 비교가 최소인지 대조하는 시험에만 쓴다. PostgreSQL 드라이버는 쓰는 쪽이 넣는다.
 - 배포물은 `io.github.colamong:naite`와 `naite-spring-boot-starter`다. 빌드는 Gradle(Kotlin DSL)이다.
 - 핵심부는 `createSchema`를 부를 때만 표를 만든다. starter는 표가 없으면 만든다. JaVers와 같은 기본값이고, Flyway를 쓰면 설정으로 끈다. 이미 있는 표는 고치지 않는다.
 - starter는 구현 시점에 지원 중인 Spring Boot 버전들로 시험한다.

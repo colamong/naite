@@ -72,6 +72,18 @@ try {
 }
 ```
 
+저장하기 전에 무엇이 바뀌는지 보여 주려면 문서끼리 바로 비교합니다.
+
+```java
+Snapshot latest = naite.latest(bundle).orElseThrow();
+BundleDiff diff = BundleDiff.between(latest.documents(), draft); // 읽거나 저장하지 않습니다
+
+// 승인한 뒤에 저장합니다. 그사이 다른 사람이 저장했다면 VersionConflictException이 납니다.
+naite.save(bundle, latest.version(), draft);
+```
+
+`between`은 어떤 `Map` 두 개든 비교합니다. 옛 버전과 초안, 초안 두 개를 비교할 수 있고, 첫 버전은 `Map.of()`와 비교하면 됩니다.
+
 알아 두면 좋은 점입니다.
 
 - `versions`는 최신 버전부터 보여 줍니다. 버전마다 `version()`, `createdAt()`, `author()`, `message()`가 있습니다. 나눠 읽을
