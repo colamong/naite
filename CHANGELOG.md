@@ -14,7 +14,18 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   not go back. Old versions stay longer than before, by the time that they were the latest.
 - `naite.retention.max-age` without a unit counts days. Before, `90` meant 90 milliseconds and removed nearly everything. Write
   `90ms` if you want that.
-- **For storages of your own:** `prune` and `apply` have to count the age the same way. The signatures are the same.
+- `NewerFormatException` tells you that a newer naite saved a version in a format this one does not know. Before, that would
+  have looked like damage, and repairing it would have been wrong. The format itself has not changed.
+- Exceptions say what they are about: `bundle()` on all of them, `version()` on `VersionNotFoundException`, and the key of a
+  document that is too long or not valid text. They still never contain the text.
+- `toString()` of `Snapshot`, `BundleDiff` and `Changes` shows keys and no text, so that whole documents do not end up in a log.
+- `BundleDiff` and `LineChange` copy what they are given, and all results of a comparison refuse `null`.
+- Creating a bundle and pruning each take one round trip to the database instead of three. Asking for a version that does not
+  exist no longer reads the documents of the bundle.
+- Removing or renaming many documents in one save takes time in proportion to their number: 0.1 s instead of 0.55 s for
+  renaming 20,000 small documents.
+- **Breaking, for storages of your own:** `prune` and `apply` get a `Cutoff` instead of a `Retention` and the time. naite has
+  worked out the age already. `HeadUpdate` has `added` and `changed` instead of `upserts`, and `bundles` has to be implemented.
 - Comparing large documents that differ a lot takes milliseconds instead of seconds: 10 ms instead of 2.3 s for 20,000 lines
   in another order. Where two documents differ in very many places, more lines than necessary may count as changed.
 - **Breaking:** the constructor of `NaiteProperties` in the starter takes the limits too. This only
