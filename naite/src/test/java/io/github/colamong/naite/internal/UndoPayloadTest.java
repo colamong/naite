@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.github.colamong.naite.CorruptedVersionException;
+import io.github.colamong.naite.NewerFormatException;
 import io.github.colamong.naite.internal.UndoPayload.Entry;
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,10 +36,23 @@ class UndoPayloadTest {
     }
 
     @Test
-    void rejectsUnknownFormat() {
+    void saysThatANewerNaiteWroteAHigherFormat() {
         byte[] payload = UndoPayload.encode(ENTRIES);
-        payload[0] = 2;
-        assertCorrupted(payload);
+        for (byte format : new byte[] {2, 127}) {
+            payload[0] = format;
+            assertThatExceptionOfType(NewerFormatException.class)
+                    .isThrownBy(() -> UndoPayload.decode(payload))
+                    .withMessageContaining("format " + format);
+        }
+    }
+
+    @Test
+    void rejectsFormatsThatNoVersionWrites() {
+        byte[] payload = UndoPayload.encode(ENTRIES);
+        for (byte format : new byte[] {0, -1, -128}) {
+            payload[0] = format;
+            assertCorrupted(payload);
+        }
     }
 
     @Test

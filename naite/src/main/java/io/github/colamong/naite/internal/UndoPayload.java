@@ -1,6 +1,7 @@
 package io.github.colamong.naite.internal;
 
 import io.github.colamong.naite.CorruptedVersionException;
+import io.github.colamong.naite.NewerFormatException;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -64,10 +65,16 @@ public final class UndoPayload {
         return out.toByteArray();
     }
 
-    /** Throws {@link CorruptedVersionException} for anything {@link #encode} cannot have written. */
+    /**
+     * Throws {@link CorruptedVersionException} for anything {@link #encode} cannot have written, except for a higher
+     * format number. That is most likely not damage, and a caller who takes it for damage might repair a healthy bundle.
+     */
     public static List<Entry> decode(byte[] payload) {
         Reader in = new Reader(ByteBuffer.wrap(payload));
         byte format = in.readByte();
+        if (format > FORMAT) {
+            throw new NewerFormatException("saved by a newer version of naite in format " + format + "; upgrade naite");
+        }
         if (format != FORMAT) {
             throw new CorruptedVersionException("unknown payload format " + format);
         }
