@@ -38,6 +38,11 @@ final class SpringConnectionStorage implements BundleStorage {
         this.storage = new PostgresStorage(this.dataSource);
     }
 
+    private SpringConnectionStorage(DataSource dataSource, BundleStorage storage) {
+        this.dataSource = dataSource;
+        this.storage = storage;
+    }
+
     /**
      * A connection is bound to this data source only while a transaction uses it. A transaction of another data
      * source leaves nothing to join, or a connection that commits by itself.
@@ -83,6 +88,16 @@ final class SpringConnectionStorage implements BundleStorage {
     @Override
     public int prune(String bundle, Cutoff cutoff) {
         return call(joined -> joined.prune(bundle, cutoff));
+    }
+
+    @Override
+    public BundleStorage withHeadCache(long maxBytes) {
+        return new SpringConnectionStorage(dataSource, storage.withHeadCache(maxBytes));
+    }
+
+    @Override
+    public void forget(String bundle) {
+        storage.forget(bundle);
     }
 
     @Override

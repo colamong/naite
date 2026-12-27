@@ -56,7 +56,7 @@ class NaiteTest {
         InMemoryStorage storage = new InMemoryStorage();
         String key = "k".repeat(2000); // Saving refuses it, but a storage of your own may hold it.
         Edit edit = Edit.replace(Map.of(key, new byte[] {'1'}));
-        storage.write("b", 0, edit.hint(), session ->
+        storage.write("b", 0, edit.hint(false), session ->
                 VersionWriter.save(session, edit, SizeLimits.HIGHEST, Commit.none(), Optional.empty(), Instant.EPOCH));
         Naite naite = Naite.using(storage).build();
         naite.save("b", 1, Map.of());

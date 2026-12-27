@@ -13,7 +13,7 @@ public interface BundleStorage {
 
     /**
      * Runs {@code work} while no one else can write the bundle, and then makes the changes it returns visible all at once.
-     * If {@code work} throws, nothing changes.
+     * If {@code work} throws, nothing changes. {@code work} may run more than once.
      *
      * @param expectedVersion the version the bundle must be at, or 0 if it must not exist
      * @param hint what {@code work} is about to replace
@@ -38,6 +38,19 @@ public interface BundleStorage {
 
     /** Removes the versions beyond {@code cutoff} and returns how many there were, or 0 if the bundle does not exist. */
     int prune(String bundle, Cutoff cutoff);
+
+    /**
+     * Returns a storage that remembers latest versions to answer faster, in about {@code maxBytes} of memory. It must
+     * still give the answers that it would give without. A storage that has no use for this may return itself.
+     *
+     * @param maxBytes 0 to remember nothing
+     */
+    default BundleStorage withHeadCache(long maxBytes) {
+        return this;
+    }
+
+    /** Forgets what is remembered of the bundle, because it turned out to be damaged. */
+    default void forget(String bundle) {}
 
     /** Returns a storage that works inside the caller's transaction. */
     default BundleStorage on(Connection connection) {

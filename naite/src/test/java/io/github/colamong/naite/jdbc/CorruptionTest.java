@@ -73,7 +73,7 @@ class CorruptionTest {
     @BeforeAll
     static void saveHistory() {
         Naite.createSchema(DATABASE.dataSource());
-        naite = Naite.jdbc(DATABASE.dataSource()).build();
+        naite = Naite.jdbc(DATABASE.dataSource()).headCacheBytes(0).build(); // The rows change behind its back.
         Random random = new Random(1);
         Map<String, String> state = new HashMap<>();
         for (int version = 0; version < VERSIONS; version++) {

@@ -25,10 +25,11 @@ public record Edit(Map<String, byte[]> puts, Map<String, byte[]> hashes, Set<Str
         return new Edit(puts, hash(puts), removals, false);
     }
 
-    public ContentHint hint() {
+    /** @param stored whether the write needs what is stored, even if the storage remembers it */
+    public ContentHint hint(boolean stored) {
         Map<String, byte[]> all = new HashMap<>(hashes);
         removals.forEach(key -> all.put(key, null));
-        return new ContentHint(all, whole);
+        return new ContentHint(all, whole, stored);
     }
 
     private static Map<String, byte[]> hash(Map<String, byte[]> documents) {

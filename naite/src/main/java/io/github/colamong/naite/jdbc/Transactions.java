@@ -21,8 +21,8 @@ interface Transactions {
      */
     boolean commits();
 
-    /** Runs a single query. */
-    <R> R read(Work<R> work) throws SQLException;
+    /** Runs a single statement. It takes effect as a whole without a transaction around it. */
+    <R> R single(Work<R> work) throws SQLException;
 
     /** Takes a connection for each call and gives it back as it was. */
     static Transactions owned(DataSource dataSource) {
@@ -55,7 +55,7 @@ interface Transactions {
             }
 
             @Override
-            public <R> R read(Work<R> work) throws SQLException {
+            public <R> R single(Work<R> work) throws SQLException {
                 try (Connection connection = dataSource.getConnection()) {
                     if (connection.getAutoCommit()) {
                         return work.apply(connection);
@@ -83,7 +83,7 @@ interface Transactions {
             }
 
             @Override
-            public <R> R read(Work<R> work) throws SQLException {
+            public <R> R single(Work<R> work) throws SQLException {
                 return work.apply(connection);
             }
         };

@@ -14,19 +14,28 @@ final class NaiteContender implements Contender {
         CHANGES
     }
 
+    /** Whether it remembers the latest versions, as it does by default. */
+    enum HeadCache {
+        DEFAULT,
+        OFF
+    }
+
     private final Database database;
     private final Naite naite;
     private final Input input;
+    private final HeadCache headCache;
 
-    NaiteContender(Database database, Input input) {
+    NaiteContender(Database database, Input input, HeadCache headCache) {
         this.database = database;
-        this.naite = Naite.jdbc(database.dataSource()).build();
+        Naite.Builder builder = Naite.jdbc(database.dataSource());
+        this.naite = (headCache == HeadCache.OFF ? builder.headCacheBytes(0) : builder).build();
         this.input = input;
+        this.headCache = headCache;
     }
 
     @Override
     public String name() {
-        return "naite";
+        return headCache == HeadCache.OFF ? "naite-no-cache" : "naite";
     }
 
     @Override

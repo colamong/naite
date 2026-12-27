@@ -74,31 +74,77 @@ final class PostgresSession implements WriteSession {
                 SELECT bundle.id, doc.*
                   FROM bundle, unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[]) AS doc
             )
-            SELECT EXISTS (SELECT FROM bundle) AS created,
+            SELECT (SELECT id FROM bundle) AS created,
                    current_setting('transaction_isolation') = 'serializable' AS refused""";
 
     private static final String CURRENT_VERSION = "SELECT head_version FROM naite_bundle WHERE name = ?";
 
-    /** Everything one new version changes, except for the first version. */
+    /**
+     * Everything one new version changes, except for the first version. It does nothing unless the latest version is the
+     * one that the change was made for, or if the isolation level is refused. Everything else waits for the row of the
+     * bundle, so that a writer without the lock is as safe as one that holds it. If a document to replace is not there,
+     * the version is null, which the table refuses: otherwise the new text would be lost.
+     */
     private static final String REPLACE_HEAD = """
             WITH bundle AS (
                 UPDATE naite_bundle
                    SET head_version = ?, head_created_at = ?, head_hash = ?, head_author = ?, head_message = ?,
                        next_doc_id = ?, undo_count = ?, undo_bytes = ?
-                 WHERE id = ?
-            ), removed AS (
-                DELETE FROM naite_head WHERE bundle_id = ? AND doc_id = ANY (?)
-            ), changed AS (
+                 WHERE id = ? AND head_version = ? AND head_created_at = ? AND head_hash = ?
+                   AND next_doc_id = ? AND undo_count = ? AND undo_bytes = ?
+                   AND current_setting('transaction_isolation') <> 'serializable'
+                RETURNING id
+            )""";
+
+    private static final String REMOVED = """
+            , removed AS (
+                DELETE FROM naite_head WHERE bundle_id = (SELECT id FROM bundle) AND doc_id = ANY (?)
+                RETURNING doc_id
+            )""";
+
+    private static final String CHANGED = """
+            , changed AS (
                 UPDATE naite_head
                    SET content_hash = doc.hash, content_size = doc.size, content = doc.content
                   FROM unnest(?::int[], ?::bytea[], ?::int[], ?::bytea[]) AS doc (id, hash, size, content)
-                 WHERE bundle_id = ? AND doc_id = doc.id
-            ), added AS (
+                 WHERE bundle_id = (SELECT id FROM bundle) AND doc_id = doc.id
+                RETURNING doc_id
+            )""";
+
+    private static final String ADDED = """
+            , added AS (
                 INSERT INTO naite_head (bundle_id, doc_id, doc_key, content_hash, content_size, content)
-                SELECT ?::bigint, * FROM unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[])
-            )
+                SELECT bundle.id, doc.*
+                  FROM bundle, unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[]) AS doc
+            )""";
+
+    private static final String SUPERSEDED = """
+
             INSERT INTO naite_history (bundle_id, version, created_at, state_hash, author, message, keyframe, payload)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""";
+            SELECT id, CASE WHEN %s = ? THEN ?::bigint END, ?, ?, ?, ?, ?, ? FROM bundle""";
+
+    private static final String COUNT_REMOVED = "(SELECT count(*) FROM removed)";
+    private static final String COUNT_CHANGED = "(SELECT count(*) FROM changed)";
+
+    /** Leaves out what the version does not need, because the database would spend time on it all the same. */
+    private static String replaceHead(HeadUpdate update) {
+        StringBuilder sql = new StringBuilder(REPLACE_HEAD);
+        List<String> replaced = new ArrayList<>();
+        if (!update.removals().isEmpty()) {
+            sql.append(REMOVED);
+            replaced.add(COUNT_REMOVED);
+        }
+        if (!update.changed().isEmpty()) {
+            sql.append(CHANGED);
+            replaced.add(COUNT_CHANGED);
+        }
+        if (!update.added().isEmpty()) {
+            sql.append(ADDED);
+        }
+        sql.append(SUPERSEDED.formatted(replaced.isEmpty() ? "0" : String.join(" + ", replaced)));
+        update.cutoff().ifPresent(cutoff -> sql.append(';').append(PRUNE_SAVED));
+        return sql.toString();
+    }
 
     /**
      * Versions and times grow together, so everything to delete is older than the first version to keep. By age, that is
@@ -111,7 +157,7 @@ final class PostgresSession implements WriteSession {
             WITH bundle AS (
                 SELECT id, head_version AS version, head_created_at AS created_at
                   FROM naite_bundle
-                 WHERE name = ? AND current_setting('transaction_isolation') <> 'serializable'
+                 WHERE name = ? AND current_setting('transaction_isolation') <> 'serializable'%s
             )
             DELETE FROM naite_history
              WHERE bundle_id = (SELECT id FROM bundle)
@@ -125,6 +171,12 @@ final class PostgresSession implements WriteSession {
                                     (SELECT CASE WHEN created_at >= ? THEN version - 1 ELSE version END
                                        FROM bundle))))""";
 
+    private static final String PRUNE_ANY = PRUNE.formatted("");
+
+    /** Does nothing unless the new version was saved. */
+    private static final String PRUNE_SAVED =
+            PRUNE.formatted(" AND head_version = ? AND head_created_at = ? AND head_hash = ?");
+
     private static final String COMMIT = ";COMMIT";
 
     private final Connection connection;
@@ -132,8 +184,8 @@ final class PostgresSession implements WriteSession {
     private Long id;
     private Head head = Head.NEW;
     private final List<HeadDoc> docs = new ArrayList<>();
-    /** The content that came with the lock, by document id. */
-    private final Map<Integer, byte[]> hinted = new HashMap<>();
+    /** The content that was read so far, by document id. */
+    private final Map<Integer, byte[]> known = new HashMap<>();
 
     private PostgresSession(Connection connection, String bundle) {
         this.connection = connection;
@@ -151,11 +203,12 @@ final class PostgresSession implements WriteSession {
      * @param commits whether the last statement ends the transaction
      */
     static int prune(Connection connection, String bundle, Cutoff cutoff, boolean commits) throws SQLException {
-        String sql = LOCK + ";" + PRUNE + (commits ? COMMIT : "");
+        String sql = LOCK + ";" + PRUNE_ANY + (commits ? COMMIT : "");
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             Parameters parameters = new Parameters(statement);
             parameters.add(bundle);
-            addPrune(parameters, bundle, cutoff);
+            parameters.add(bundle);
+            addCutoff(parameters, cutoff);
             statement.execute();
             try (ResultSet result = statement.getResultSet()) {
                 result.next();
@@ -222,7 +275,7 @@ final class PostgresSession implements WriteSession {
             docs.add(doc);
             byte[] content = result.getBytes("content");
             if (content != null) {
-                hinted.put(doc.id(), content);
+                known.put(doc.id(), content);
             }
         }
     }
@@ -246,11 +299,10 @@ final class PostgresSession implements WriteSession {
 
     @Override
     public Map<Integer, byte[]> contents(Collection<Integer> docIds) {
-        Map<Integer, byte[]> contents = new HashMap<>(hinted);
         List<Integer> missing =
-                docIds.stream().filter(docId -> !hinted.containsKey(docId)).toList();
+                docIds.stream().filter(docId -> !known.containsKey(docId)).toList();
         if (missing.isEmpty()) {
-            return contents;
+            return known;
         }
         try (PreparedStatement statement = connection.prepareStatement(CONTENTS)) {
             Parameters parameters = new Parameters(statement);
@@ -258,10 +310,10 @@ final class PostgresSession implements WriteSession {
             parameters.addIntegers(missing.stream());
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    contents.put(result.getInt("doc_id"), result.getBytes("content"));
+                    known.put(result.getInt("doc_id"), result.getBytes("content"));
                 }
             }
-            return contents;
+            return known;
         } catch (SQLException e) {
             throw new StorageException(bundle, "cannot read the latest documents", e);
         }
@@ -275,9 +327,14 @@ final class PostgresSession implements WriteSession {
     void apply(HeadUpdate update, boolean commits) throws SQLException {
         if (id == null) {
             createBundle(update, commits); // Its only version is the latest, so there is nothing to prune.
-        } else {
-            replaceHead(update, commits);
+        } else if (!replaceHead(connection, bundle, id, head, update, commits)) {
+            throw new SQLException("the locked bundle changed");
         }
+    }
+
+    /** What is known of the version that was the latest before {@link #apply}. */
+    KnownHead before() {
+        return new KnownHead(id, head, docs, known);
     }
 
     private void createBundle(HeadUpdate update, boolean commits) throws SQLException {
@@ -290,7 +347,8 @@ final class PostgresSession implements WriteSession {
             try (ResultSet result = statement.getResultSet()) {
                 result.next();
                 refuseSerializable(result);
-                if (result.getBoolean("created")) {
+                id = result.getObject("created", Long.class);
+                if (id != null) {
                     return;
                 }
             }
@@ -310,27 +368,39 @@ final class PostgresSession implements WriteSession {
         }
     }
 
-    /** Sends the new version, the pruning and the commit together. If one of them fails, none takes effect. */
-    private void replaceHead(HeadUpdate update, boolean commits) throws SQLException {
-        Optional<Cutoff> cutoff = update.cutoff();
-        String sql = REPLACE_HEAD + (cutoff.isPresent() ? ";" + PRUNE : "") + (commits ? COMMIT : "");
+    /**
+     * Sends the new version, the pruning and the commit together. If one of them fails, none takes effect.
+     *
+     * @param before the version that {@code update} was made for
+     * @param commits whether the last statement ends the transaction
+     * @return whether that was still the latest version; if not, nothing changed
+     */
+    static boolean replaceHead(
+            Connection connection, String bundle, long id, Head before, HeadUpdate update, boolean commits)
+            throws SQLException {
+        String sql = replaceHead(update) + (commits ? COMMIT : "");
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
             parameters.add(id);
+            addIdentity(parameters, before);
+            parameters.add(before.nextDocId());
+            parameters.add(before.undoCount());
+            parameters.add(before.undoBytes());
 
-            parameters.add(id);
-            parameters.addIntegers(update.removals().stream());
-
-            parameters.addIntegers(update.changed().stream().map(content -> content.doc().id()));
-            addContents(parameters, update.changed());
-            parameters.add(id);
-
-            parameters.add(id);
-            addInserts(parameters, update.added());
+            if (!update.removals().isEmpty()) {
+                parameters.addIntegers(update.removals().stream());
+            }
+            if (!update.changed().isEmpty()) {
+                parameters.addIntegers(update.changed().stream().map(content -> content.doc().id()));
+                addContents(parameters, update.changed());
+            }
+            if (!update.added().isEmpty()) {
+                addInserts(parameters, update.added());
+            }
 
             HistoryRow row = update.superseded().orElseThrow();
-            parameters.add(id);
+            parameters.add((long) update.removals().size() + update.changed().size());
             parameters.add(row.version());
             parameters.add(row.createdAt());
             parameters.add(row.stateHash());
@@ -338,11 +408,21 @@ final class PostgresSession implements WriteSession {
             parameters.add(row.keyframe());
             parameters.add(row.payload());
 
-            if (cutoff.isPresent()) {
-                addPrune(parameters, bundle, cutoff.get());
+            if (update.cutoff().isPresent()) {
+                parameters.add(bundle);
+                addIdentity(parameters, update.head());
+                addCutoff(parameters, update.cutoff().get());
             }
             statement.execute();
+            return statement.getUpdateCount() == 1;
         }
+    }
+
+    /** Which version it is, even if the bundle was deleted and created again. */
+    static void addIdentity(Parameters parameters, Head head) throws SQLException {
+        parameters.add(head.version());
+        parameters.add(head.createdAt());
+        parameters.add(head.stateHash());
     }
 
     private static void addInserts(Parameters parameters, List<HeadContent> docs) throws SQLException {
@@ -372,8 +452,7 @@ final class PostgresSession implements WriteSession {
         parameters.add(commit.message().orElse(null));
     }
 
-    private static void addPrune(Parameters parameters, String bundle, Cutoff cutoff) throws SQLException {
-        parameters.add(bundle);
+    private static void addCutoff(Parameters parameters, Cutoff cutoff) throws SQLException {
         parameters.add(cutoff.maxVersions());
         parameters.add(cutoff.minVersions());
         parameters.addBound(cutoff.since());

@@ -8,5 +8,11 @@ import java.util.Map;
  *
  * @param hashes the new content hash by key, or a null hash for a document that will be removed
  * @param whole whether documents that {@code hashes} does not name will be removed too
+ * @param stored whether the write needs what is stored, even if the storage remembers the latest version
  */
-public record ContentHint(Map<String, byte[]> hashes, boolean whole) {}
+public record ContentHint(Map<String, byte[]> hashes, boolean whole, boolean stored) {
+
+    public ContentHint(Map<String, byte[]> hashes, boolean whole) {
+        this(hashes, whole, false);
+    }
+}

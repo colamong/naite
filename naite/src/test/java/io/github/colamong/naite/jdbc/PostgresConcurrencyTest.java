@@ -12,6 +12,7 @@ import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.VersionNotFoundException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -69,10 +71,32 @@ class PostgresConcurrencyTest {
         assertEveryVersionIsTheWinners(winners);
     }
 
-    /** Lets every writer save on top of the same version and returns the text of the only winner. */
+    /** Each server remembers the latest version, and all but one are wrong about it as soon as someone wins. */
+    @Test
+    void onlyOneOfManyServersWins() throws Exception {
+        List<Naite> servers = Stream.generate(() -> Naite.jdbc(DATABASE.dataSource()).build())
+                .limit(WRITERS)
+                .toList();
+        List<String> winners = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(WRITERS)) {
+            for (long round = 0; round < ROUNDS; round++) {
+                winners.add(race(pool, servers, round, true));
+                servers.get((int) (round % WRITERS)).latest(bundle);
+            }
+        }
+        assertEveryVersionIsTheWinners(winners);
+    }
+
     private String race(ExecutorService pool, Naite naite, long expected, boolean knowsActual) throws Exception {
+        return race(pool, Collections.nCopies(WRITERS, naite), expected, knowsActual);
+    }
+
+    /** Lets every writer save on top of the same version and returns the text of the only winner. */
+    private String race(ExecutorService pool, List<Naite> servers, long expected, boolean knowsActual)
+            throws Exception {
         List<Callable<String>> writers = new ArrayList<>();
         for (int i = 0; i < WRITERS; i++) {
+            Naite naite = servers.get(i);
             String text = "round " + expected + " writer " + i;
             writers.add(() -> {
                 try {

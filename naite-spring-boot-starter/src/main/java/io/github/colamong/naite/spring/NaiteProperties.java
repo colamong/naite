@@ -13,10 +13,14 @@ import org.springframework.util.unit.DataSize;
  * @param schema how the tables are created
  * @param retention which versions to remove; without a maximum, none
  * @param limits how long documents may be
+ * @param headCache how much memory to use to remember latest versions; 0 to turn it off
  */
 @ConfigurationProperties("naite")
 public record NaiteProperties(
-        @DefaultValue Schema schema, @DefaultValue Retention retention, @DefaultValue Limits limits) {
+        @DefaultValue Schema schema,
+        @DefaultValue Retention retention,
+        @DefaultValue Limits limits,
+        @DefaultValue("16MB") DataSize headCache) {
 
     /**
      * How the tables are created.

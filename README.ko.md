@@ -105,6 +105,7 @@ naite.save(bundle, latest.version(), draft);
 | `naite.retention.min-versions` | 없음 | `max-age`가 지났어도 최근 버전을 이만큼 남깁니다 |
 | `naite.limits.document-size` | `16MB` | 새로 넣거나 고친 문서가 이보다 길면 저장과 비교를 거부합니다. 낮출 수만 있습니다 |
 | `naite.limits.bundle-size` | `64MB` | 묶음의 문서를 모두 합친 크기에 같은 제한을 겁니다. 낮출 수만 있습니다 |
+| `naite.head-cache` | `16MB` | 최신 버전을 기억하는 데 쓸 메모리입니다. DB가 같은 내용을 다시 보내지 않아도 됩니다. `0`이면 끕니다 |
 
 **모르는 사람이 올린 문서를 받는다면 제한을 낮추세요.** 예를 들어 `1MB`와 `10MB`로 정합니다. 비교에 걸리는 시간도 함께 줄어듭니다.
 일부러 느리게 만든 문서(한 글자 줄로만 채움)를 M 시리즈 Mac에서 재면 10MB 묶음에 `toUnifiedDiff()`는 약 3초, 문서마다 `lines()`를
@@ -112,6 +113,10 @@ naite.save(bundle, latest.version(), draft);
 것이면 `naite.diff(Map.of(), before)`로 먼저 확인하세요.
 이미 저장한 문서는 그대로 읽고 복원할 수 있습니다. Spring 없이 쓸 때는 빌더의 `maxDocumentBytes`와 `maxBundleBytes`를 부릅니다.
 한 사람이 요청을 너무 자주 보내는 것은 naite가 막지 않습니다.
+
+**서버는 몇 대든 함께 쓸 수 있습니다.** 서버가 기억하는 최신 버전은 틀릴 수 있다고 보고, 읽거나 저장하는 바로 그 문장에서 DB가
+맞는지 확인합니다. 그래서 다른 서버가 저장한 버전을 놓치거나 덮어쓰지 않습니다. 호출하는 쪽의 트랜잭션 안에서는 기억을 쓰지 않아서
+저장할 때 DB를 한 번이 아니라 두 번 왕복합니다. Spring 없이 쓸 때는 빌더의 `headCacheBytes`로 정합니다.
 
 #### 옛 버전을 언제 지울까요?
 

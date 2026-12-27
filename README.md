@@ -108,6 +108,7 @@ Good to know:
 | `naite.retention.min-versions` | none | Keeps this many of the newest versions even if `max-age` has passed |
 | `naite.limits.document-size` | `16MB` | Refuses to save or compare a new or changed document that is longer. Can only be lowered |
 | `naite.limits.bundle-size` | `64MB` | The same for all documents of a bundle together. Can only be lowered |
+| `naite.head-cache` | `16MB` | How much memory remembers latest versions, so that the database need not send them again. `0` turns it off |
 
 **If people you do not trust send you documents, lower the limits**, for example to `1MB` and `10MB`. They also bound how
 long a comparison takes: documents made to be slow, with one letter per line, took about 3 seconds for a 10 MB bundle with
@@ -115,6 +116,10 @@ long a comparison takes: documents made to be slow, with one letter per line, to
 The limits apply to what `after` changes. If `before` comes from outside too, check it with `naite.diff(Map.of(), before)`.
 What you have saved already stays readable and can be restored. Without Spring, call `maxDocumentBytes` and `maxBundleBytes`
 on the builder. naite does not limit how often someone may call you.
+
+**You can run as many servers as you like.** What a server remembers is only a guess: the database checks it in the same
+statement that reads or saves, so another server's version is never missed or overwritten. Inside a transaction of yours naite
+remembers nothing, and a save takes two round trips to the database instead of one. Without Spring, call `headCacheBytes`.
 
 #### When should old versions go?
 
@@ -165,7 +170,7 @@ Checked on 2026-12-26.
 | Stores for each version | the difference | everything | each changed object, whole | each changed row, whole |
 | Line-by-line comparison | yes | write it yourself | not built in | no |
 | Removing old versions | count, age or both | write it yourself | [not supported](https://github.com/javers/javers/discussions/1357) | no public API |
-| Detects damaged rows | yes, on every read | no | no | no |
+| Detects damaged rows | yes, whenever it loads them | no | no | no |
 | Databases | PostgreSQL | any | [many](https://javers.org/documentation/repository-configuration/) | many |
 | Status | new, 0.x | | mature | [deprecated since ORM 8.0](https://github.com/hibernate/hibernate-orm/blob/main/documentation/src/main/asciidoc/userguide/chapters/envers/Envers.adoc) in favour of `@Audited` in the core |
 

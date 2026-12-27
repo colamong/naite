@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
@@ -160,7 +161,8 @@ class NaiteAutoConfigurationTest {
             {"naite.retention.min-versions=0"},
             {"naite.retention.max-age=0d"},
             {"naite.retention.max-versions=2", "naite.retention.min-versions=3"},
-            {"naite.limits.document-size=17MB"}
+            {"naite.limits.document-size=17MB"},
+            {"naite.head-cache=-1"}
         }) {
             untouched
                     .withPropertyValues(wrong)
@@ -228,6 +230,25 @@ class NaiteAutoConfigurationTest {
         runner.withPropertyValues("naite.retention.max-age=12h")
                 .run(context -> assertThat(context.getBean(NaiteProperties.class).retention().maxAge())
                         .isEqualTo(Duration.ofHours(12)));
+    }
+
+    /** The rows are damaged on purpose: only a server that remembers the version does not notice. */
+    @Test
+    void remembersLatestVersionsAsConfigured() {
+        String damage = "UPDATE naite_head SET content = '\\x00'";
+        runner.run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            naite.save(bundle, 0, Map.of("a", "1"));
+            DATABASE.execute(damage);
+            assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "1"));
+        });
+        runner.withPropertyValues("naite.head-cache=0").run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            naite.save(bundle + "-off", 0, Map.of("a", "1"));
+            DATABASE.execute(damage);
+            assertThatExceptionOfType(CorruptedVersionException.class)
+                    .isThrownBy(() -> naite.latest(bundle + "-off"));
+        });
     }
 
     @Test

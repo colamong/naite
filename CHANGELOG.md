@@ -2,6 +2,17 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
+## 0.4.0 (not released yet)
+
+- Saving takes one round trip to the database instead of two if this server read or saved the latest version before, and reading
+  the latest version again sends no documents. `naite.head-cache`, or `headCacheBytes` on the builder, sets how much memory
+  this may use: 16 MB unless you change it, and `0` turns it off. The database still checks every save and every read, so several
+  servers can share the same bundles. It does nothing inside a transaction of the caller.
+- Damage in the rows of the latest version is found when they are loaded. While a server still remembers that version, it goes on
+  returning the right text without looking at them.
+- For storages of your own: `ContentHint.stored()` asks for what is stored, `withHeadCache` and `forget` are new and do nothing
+  unless you implement them, and `write` may run its function more than once.
+
 ## 0.3.0 (2026-12-27)
 
 - `naite.diff(before, after)` compares any two maps of documents, so you can show what a draft changes before you save it.

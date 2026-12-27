@@ -197,6 +197,47 @@ class PostgresTransactionTest {
         assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "1", "b", "2", "d", "1"));
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void savesInOneRoundTripOnTopOfAVersionItKnows(boolean retention) throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1", "b", "1"));
+
+        List<String> calls = callsOf(retention ? Optional.of(Retention.maxVersions(2)) : Optional.empty(), watched -> {
+            watched.latest(bundle);
+            watched.save(bundle, 1, Map.of("a", "2", "b", "1"));
+            watched.save(bundle, 2, Map.of("b", "2", "c", "1"));
+        });
+
+        List<String> save = retention ? List.of("statement", "commit while idle") : List.of("statement");
+        List<String> expected = new ArrayList<>(List.of("statement"));
+        expected.addAll(save);
+        expected.addAll(save);
+        assertThat(calls).isEqualTo(expected);
+        assertThat(naite.versions(bundle)).hasSize(retention ? 2 : 3);
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "2", "b", "1"));
+        assertThat(naite.read(bundle, 3).documents()).isEqualTo(Map.of("b", "2", "c", "1"));
+    }
+
+    /** Someone who only saves, without reading first, learns one document after the other. */
+    @Test
+    void remembersDocumentsFromEarlierSaves() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1", "b", "1"));
+
+        List<String> calls = callsOf(Optional.empty(), watched -> {
+            for (int version = 1; version < 5; version++) {
+                Changes changes = Changes.builder().put(version % 2 == 0 ? "a" : "b", "v" + version).build();
+                watched.save(bundle, version, changes);
+            }
+        });
+
+        List<String> reading = List.of("statement", "statement", "commit while idle");
+        List<String> expected = new ArrayList<>(reading);
+        expected.addAll(reading);
+        expected.addAll(List.of("statement", "statement"));
+        assertThat(calls).isEqualTo(expected);
+        assertThat(naite.read(bundle, 5).documents()).isEqualTo(Map.of("a", "v4", "b", "v3"));
+    }
+
     @Test
     void createsABundleInOneRoundTrip() throws SQLException {
         List<String> calls = callsOf(Optional.empty(), watched -> watched.save(bundle, 0, Map.of("a", "1")));

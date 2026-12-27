@@ -132,7 +132,7 @@ public final class Naite {
             throw new IllegalArgumentException("a bundle without versions cannot be repaired");
         }
         Edit edit = Edit.replace(encode(state));
-        storage.write(bundle, expectedVersion, edit.hint(), session -> {
+        storage.write(bundle, expectedVersion, edit.hint(true), session -> {
             Instant now = clock.instant();
             return HeadRepair.save(session, edit, commit, cutoff(now), now);
         });
@@ -286,7 +286,7 @@ public final class Naite {
             throw new IllegalArgumentException("expected version must not be negative");
         }
         return named(bundle, () -> {
-            storage.write(bundle, expectedVersion, edit.hint(), session -> {
+            storage.write(bundle, expectedVersion, edit.hint(false), session -> {
                 Instant now = clock.instant();
                 return VersionWriter.save(session, edit, limits, commit, cutoff(now), now);
             });
@@ -295,10 +295,11 @@ public final class Naite {
     }
 
     /** Adds the name of the bundle to failures that are found where only its rows are known. */
-    private static <R> R named(String bundle, Supplier<R> work) {
+    private <R> R named(String bundle, Supplier<R> work) {
         try {
             return work.get();
         } catch (CorruptedVersionException e) {
+            storage.forget(bundle); // Someone may put the rows right.
             throw new CorruptedVersionException(bundle, e);
         } catch (NewerFormatException e) {
             throw new NewerFormatException(bundle, e);
@@ -339,7 +340,7 @@ public final class Naite {
 
     public static final class Builder {
 
-        private final BundleStorage storage;
+        private BundleStorage storage;
         private Clock clock = Clock.systemUTC();
         private Optional<Retention> retention = Optional.empty();
         private SizeLimits limits = SizeLimits.HIGHEST;
@@ -385,6 +386,19 @@ public final class Naite {
          */
         public Builder maxBundleBytes(long bytes) {
             this.limits = new SizeLimits(limits.documentBytes(), bytes);
+            return this;
+        }
+
+        /**
+         * How much memory to use to remember the latest versions of the bundles that were used last. The default is
+         * 16 MiB, and 0 turns it off. A latest version that is remembered need not be sent again, which makes saving and
+         * reading faster. The database still decides what the latest version is, so other servers may write too.
+         */
+        public Builder headCacheBytes(long bytes) {
+            if (bytes < 0) {
+                throw new IllegalArgumentException("the size of the head cache must not be negative");
+            }
+            this.storage = storage.withHeadCache(bytes);
             return this;
         }
 

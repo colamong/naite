@@ -30,7 +30,8 @@ public class NaiteAutoConfiguration {
     Naite naite(DataSource dataSource, NaiteProperties properties) {
         Naite.Builder builder = Naite.using(new SpringConnectionStorage(dataSource))
                 .maxDocumentBytes(Math.toIntExact(properties.limits().documentSize().toBytes()))
-                .maxBundleBytes(properties.limits().bundleSize().toBytes());
+                .maxBundleBytes(properties.limits().bundleSize().toBytes())
+                .headCacheBytes(properties.headCache().toBytes());
         retention(properties.retention()).ifPresent(builder::retention);
         Naite naite = builder.build();
         // Last, so that wrong settings leave the database alone.

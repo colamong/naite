@@ -33,25 +33,33 @@ import javax.sql.DataSource;
 public final class PostgresStorage implements BundleStorage {
 
     static final String SERIALIZATION_FAILURE = "40001";
+    private static final String NOT_NULL_VIOLATION = "23502";
+
+    private static final long DEFAULT_HEAD_CACHE_BYTES = 16L << 20;
 
     private static final char HEAD = 'b';
     private static final char DOCUMENT = 'd';
     private static final char HISTORY = 'h';
 
-
     private static final String HEAD_ROWS = """
 
             SELECT 'b' AS kind, head_version AS number, head_hash AS hash, NULL::bytea AS content,
                    NULL AS doc_key, next_doc_id AS size, head_created_at AS created_at, head_author AS author,
-                   head_message AS message, undo_count, undo_bytes, NULL::boolean AS keyframe
+                   head_message AS message, undo_count, undo_bytes, NULL::boolean AS keyframe,
+                   id
               FROM bundle
             UNION ALL
-            SELECT 'd', doc_id, content_hash, content, doc_key, content_size, NULL, NULL, NULL, NULL, NULL, NULL
+            SELECT 'd', doc_id, content_hash, content, doc_key, content_size, NULL, NULL, NULL, NULL, NULL, NULL, NULL
               FROM naite_head
              WHERE bundle_id = (SELECT id FROM bundle)""";
 
     private static final String LOAD_LATEST =
             "WITH bundle AS MATERIALIZED (SELECT * FROM naite_bundle WHERE name = ?)" + HEAD_ROWS;
+
+    /** Leaves out the documents if the latest version is the one that is known. */
+    private static final String LOAD_LATEST_UNLESS_KNOWN = LOAD_LATEST + """
+             AND NOT EXISTS (SELECT FROM bundle
+                              WHERE id = ? AND head_version = ? AND head_created_at = ? AND head_hash = ?)""";
 
     /**
      * One statement, because at READ COMMITTED two statements can see two different latest versions.
@@ -72,7 +80,7 @@ public final class PostgresStorage implements BundleStorage {
             )""" + HEAD_ROWS + """
              AND NOT EXISTS (SELECT FROM keyframe)
             UNION ALL
-            SELECT 'h', version, state_hash, payload, NULL, NULL, created_at, author, message, NULL, NULL, keyframe
+            SELECT 'h', version, state_hash, payload, NULL, NULL, created_at, author, message, NULL, NULL, keyframe, NULL
               FROM naite_history
              WHERE bundle_id = (SELECT id FROM bundle) AND version >= ?
                AND version <= COALESCE((SELECT version FROM keyframe), 9223372036854775807)""";
@@ -94,16 +102,30 @@ public final class PostgresStorage implements BundleStorage {
     private static final String BUNDLES = "SELECT name FROM naite_bundle WHERE name > ? ORDER BY name LIMIT ?";
 
     private final Transactions transactions;
+    private final HeadCache cache;
 
     public PostgresStorage(DataSource dataSource) {
         if (dataSource == null) {
             throw new IllegalArgumentException("data source must not be null");
         }
         this.transactions = Transactions.owned(dataSource);
+        this.cache = new HeadCache(DEFAULT_HEAD_CACHE_BYTES);
     }
 
-    private PostgresStorage(Transactions transactions) {
+    private PostgresStorage(Transactions transactions, HeadCache cache) {
         this.transactions = transactions;
+        this.cache = cache;
+    }
+
+    /** Has no effect inside a transaction of the caller: nobody else may see what it saved before it commits. */
+    @Override
+    public BundleStorage withHeadCache(long maxBytes) {
+        return transactions.commits() ? new PostgresStorage(transactions, new HeadCache(maxBytes)) : this;
+    }
+
+    @Override
+    public void forget(String bundle) {
+        cache.forget(bundle);
     }
 
     @Override
@@ -111,20 +133,62 @@ public final class PostgresStorage implements BundleStorage {
         if (connection == null) {
             throw new IllegalArgumentException("connection must not be null");
         }
-        return new PostgresStorage(Transactions.joined(connection));
+        return new PostgresStorage(Transactions.joined(connection), new HeadCache(0));
     }
 
     @Override
     public void write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, HeadUpdate> work) {
+        KnownHead known = hint.stored() ? null : cache.get(bundle);
+        if (known != null
+                && known.head().version() == expectedVersion
+                && writeWithoutReading(bundle, known, work)) {
+            return;
+        }
         try {
-            transactions.write(connection -> {
+            KnownHead saved = transactions.write(connection -> {
                 PostgresSession session = expectedVersion == 0
                         ? PostgresSession.create(connection, bundle)
                         : lock(connection, bundle, expectedVersion, hint);
-                session.apply(work.apply(session), transactions.commits());
-                return null;
+                HeadUpdate update = work.apply(session);
+                session.apply(update, transactions.commits());
+                KnownHead before = session.before();
+                return known != null && known.isSameVersionAs(before.id(), before.head())
+                        ? before.with(known).after(update)
+                        : before.after(update);
             });
+            cache.put(bundle, saved);
         } catch (SQLException e) {
+            throw new StorageException(bundle, "cannot save the bundle", e);
+        }
+    }
+
+    /**
+     * Saves on top of a version that is known, in one round trip.
+     *
+     * @return false if nothing was saved; the usual way finds out what is wrong, if anything is
+     */
+    private boolean writeWithoutReading(
+            String bundle, KnownHead known, Function<WriteSession, HeadUpdate> work) {
+        HeadUpdate update;
+        try {
+            update = work.apply(known);
+        } catch (RuntimeException e) {
+            return false; // The version may be out of date, so this need not be the failure to report.
+        }
+        cache.forget(bundle);
+        try {
+            Transactions.Work<Boolean> save = connection -> PostgresSession.replaceHead(
+                    connection, bundle, known.id(), known.head(), update, !connection.getAutoCommit());
+            boolean pruning = update.cutoff().isPresent(); // It takes a second statement.
+            boolean saved = pruning ? transactions.write(save) : transactions.single(save);
+            if (saved) {
+                cache.put(bundle, known.after(update));
+            }
+            return saved;
+        } catch (SQLException e) {
+            if (SERIALIZATION_FAILURE.equals(e.getSQLState()) || NOT_NULL_VIOLATION.equals(e.getSQLState())) {
+                return false;
+            }
             throw new StorageException(bundle, "cannot save the bundle", e);
         }
     }
@@ -155,41 +219,88 @@ public final class PostgresStorage implements BundleStorage {
     @Override
     public Optional<StoredVersion> load(String bundle, OptionalLong version) {
         try {
-            return transactions.read(connection -> {
-                String sql = version.isPresent() ? LOAD_OLD : LOAD_LATEST;
-                try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                    Parameters parameters = new Parameters(statement);
-                    parameters.add(bundle);
-                    if (version.isPresent()) {
-                        for (int i = 0; i < 5; i++) {
-                            parameters.add(version.getAsLong());
-                        }
-                    }
-                    try (ResultSet result = statement.executeQuery()) {
-                        return stored(result, version);
-                    }
-                }
-            });
+            return version.isPresent() ? loadOld(bundle, version.getAsLong()) : loadLatest(bundle);
         } catch (SQLException e) {
             throw new StorageException(bundle, "cannot read the bundle", e);
         }
     }
 
-    private static Optional<StoredVersion> stored(ResultSet result, OptionalLong version) throws SQLException {
+    private Optional<StoredVersion> loadLatest(String bundle) throws SQLException {
+        KnownHead cached = cache.get(bundle);
+        KnownHead known = cached != null && cached.isComplete() ? cached : null;
+        String sql = known == null ? LOAD_LATEST : LOAD_LATEST_UNLESS_KNOWN;
+        Rows rows = transactions.single(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                Parameters parameters = new Parameters(statement);
+                parameters.add(bundle);
+                if (known != null) {
+                    parameters.add(known.id());
+                    PostgresSession.addIdentity(parameters, known.head());
+                }
+                try (ResultSet result = statement.executeQuery()) {
+                    return rows(result);
+                }
+            }
+        });
+        if (rows.head() == null) {
+            cache.forget(bundle);
+            return Optional.empty();
+        }
+        if (known != null && known.isSameVersionAs(rows.id(), rows.head())) {
+            return Optional.of(new StoredVersion(rows.head(), known.documents(), List.of()));
+        }
+        cache.put(bundle, KnownHead.of(rows.id(), rows.head(), rows.docs()));
+        return Optional.of(new StoredVersion(rows.head(), rows.docs(), List.of()));
+    }
+
+    private Optional<StoredVersion> loadOld(String bundle, long version) throws SQLException {
+        Rows rows = transactions.single(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(LOAD_OLD)) {
+                Parameters parameters = new Parameters(statement);
+                parameters.add(bundle);
+                for (int i = 0; i < 5; i++) {
+                    parameters.add(version);
+                }
+                try (ResultSet result = statement.executeQuery()) {
+                    return rows(result);
+                }
+            }
+        });
+        if (rows.head() == null) {
+            return Optional.empty();
+        }
+        List<HistoryRow> history = rows.history();
+        history.sort(Comparator.comparingLong(HistoryRow::version).reversed());
+        long oldest = history.isEmpty() ? rows.head().version() : history.getLast().version();
+        if (version != oldest) {
+            // An older one is still there, and pruning would have removed that one first.
+            throw new CorruptedVersionException("version " + version + " is missing from the history");
+        }
+        return Optional.of(new StoredVersion(rows.head(), rows.docs(), history));
+    }
+
+    /** What a query returned. Without a bundle, the head is null. */
+    private record Rows(long id, Head head, List<HeadContent> docs, List<HistoryRow> history) {}
+
+    private static Rows rows(ResultSet result) throws SQLException {
+        long id = 0;
         Head head = null;
         List<HeadContent> headDocs = new ArrayList<>();
         List<HistoryRow> rows = new ArrayList<>();
         while (result.next()) {
             byte[] content = result.getBytes("content");
             switch (result.getString("kind").charAt(0)) {
-                case HEAD -> head = new Head(
-                        result.getLong("number"),
-                        instant(result, "created_at"),
-                        result.getBytes("hash"),
-                        commit(result, "author", "message"),
-                        result.getInt("size"),
-                        result.getInt("undo_count"),
-                        result.getLong("undo_bytes"));
+                case HEAD -> {
+                    id = result.getLong("id");
+                    head = new Head(
+                            result.getLong("number"),
+                            instant(result, "created_at"),
+                            result.getBytes("hash"),
+                            commit(result, "author", "message"),
+                            result.getInt("size"),
+                            result.getInt("undo_count"),
+                            result.getLong("undo_bytes"));
+                }
                 case DOCUMENT -> headDocs.add(new HeadContent(
                         new HeadDoc(
                                 result.getInt("number"),
@@ -208,22 +319,13 @@ public final class PostgresStorage implements BundleStorage {
                 default -> throw new IllegalStateException("unknown row kind");
             }
         }
-        if (head == null) {
-            return Optional.empty();
-        }
-        rows.sort(Comparator.comparingLong(HistoryRow::version).reversed());
-        long oldest = rows.isEmpty() ? head.version() : rows.getLast().version();
-        if (version.isPresent() && version.getAsLong() != oldest) {
-            // An older one is still there, and pruning would have removed that one first.
-            throw new CorruptedVersionException("version " + version.getAsLong() + " is missing from the history");
-        }
-        return Optional.of(new StoredVersion(head, headDocs, rows));
+        return new Rows(id, head, headDocs, rows);
     }
 
     @Override
     public List<VersionInfo> versions(String bundle, long fromVersion, int limit) {
         try {
-            return transactions.read(connection -> {
+            return transactions.single(connection -> {
                 try (PreparedStatement statement = connection.prepareStatement(VERSIONS)) {
                     statement.setString(1, bundle);
                     statement.setLong(2, fromVersion);
@@ -253,7 +355,7 @@ public final class PostgresStorage implements BundleStorage {
     @Override
     public List<String> bundles(String after, int limit) {
         try {
-            return transactions.read(connection -> {
+            return transactions.single(connection -> {
                 try (PreparedStatement statement = connection.prepareStatement(BUNDLES)) {
                     statement.setString(1, after);
                     statement.setInt(2, limit);
