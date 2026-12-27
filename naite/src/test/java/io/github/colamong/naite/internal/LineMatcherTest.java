@@ -143,6 +143,37 @@ class LineMatcherTest {
     }
 
     @Test
+    void pairsUpLongRunsOfTheSameLine() {
+        for (int length : new int[] {300, 2000, 10_000}) {
+            int[][] blocks = {runs(length, 0), runs(length, 1)};
+            int[] before = concat(IntStream.range(0, 12).mapToObj(i -> blocks[i % 2]).toArray(int[][]::new));
+            int[] after = concat(IntStream.range(1, 13).mapToObj(i -> blocks[i % 2]).toArray(int[][]::new));
+
+            Unmatched unmatched = LineMatcher.compare(before, after);
+
+            assertPairsUp(before, after, unmatched);
+            assertThat(changes(unmatched)).isEqualTo(2 * length);
+        }
+    }
+
+    @Test
+    void pairsUpEqualLinesInRunsOfAnyLength() {
+        Random random = new Random(7);
+        for (int round = 0; round < 20_000; round++) {
+            int[] before = randomRuns(random);
+            int[] after = randomRuns(random);
+
+            assertPairsUp(before, after, LineMatcher.compare(before, after, 1 + random.nextInt(4)));
+        }
+    }
+
+    private static int[] randomRuns(Random random) {
+        return concat(IntStream.range(0, random.nextInt(8))
+                .mapToObj(i -> runs(1 + random.nextInt(12), random.nextInt(4)))
+                .toArray(int[][]::new));
+    }
+
+    @Test
     void keepsTheLinesAroundALargeBlockThatMoved() {
         int[] before = IntStream.range(0, 20_000).toArray();
         int[] after = IntStream.concat(
