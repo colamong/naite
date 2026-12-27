@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import io.github.colamong.naite.DocumentChange.Added;
 import io.github.colamong.naite.DocumentChange.Modified;
 import io.github.colamong.naite.DocumentChange.Removed;
+import java.util.AbstractMap;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
@@ -139,6 +141,39 @@ class BundleDiffTest {
 
         assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(Map.of(), huge));
         assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(huge, Map.of()));
+    }
+
+    @Test
+    void refusesTooManyDocumentsWithoutEncodingThemAll() {
+        String text = "a".repeat(16 * 1024 * 1024);
+        Map<String, String> huge = new HashMap<>(); // 16 GB, but the text is in memory only once.
+        for (int i = 0; i < 1000; i++) {
+            huge.put("d" + i, text);
+        }
+
+        assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(Map.of(), huge));
+        assertThatIllegalArgumentException().isThrownBy(() -> NAITE.save("huge", 0, huge));
+    }
+
+    @Test
+    void comparesTheTextsThatItHasChecked() {
+        Naite naite = Naite.inMemory().maxDocumentBytes(1).build();
+        Map<String, String> changing = new AbstractMap<>() {
+            private String text = "";
+
+            @Override
+            public int size() {
+                return 1;
+            }
+
+            @Override
+            public Set<Entry<String, String>> entrySet() {
+                text += "x"; // As if another thread wrote between two reads.
+                return Map.of("a", text).entrySet();
+            }
+        };
+
+        assertThat(naite.diff(Map.of(), changing).changes()).containsExactly(Map.entry("a", new Added("x")));
     }
 
     @Test

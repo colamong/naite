@@ -189,19 +189,23 @@ public final class Naite {
      * Compares documents that need not be saved, for example those of a {@link Snapshot} with a draft. It neither reads
      * nor saves anything.
      *
-     * @throws IllegalArgumentException if saving {@code after} would refuse it, for example because a document that
-     *     differs from {@code before} is longer than this instance allows
+     * <p>The limits of the {@link Builder} apply to what {@code after} changes, as if {@code before} was saved already. If
+     * {@code before} is a draft too, call {@code diff(Map.of(), before)} first to check it as well.
+     *
+     * @throws IllegalArgumentException if saving {@code after} as the next version of {@code before} would be refused
      */
     public BundleDiff diff(Map<String, String> before, Map<String, String> after) {
-        Map<String, byte[]> old = encode(before);
-        Map<String, byte[]> written = encode(after);
+        // The copies stay the same while they are checked and compared. They also tell keys apart as saving does, whatever
+        // the maps of the caller take for equal.
+        Map<String, String> oldTexts = new HashMap<>(requireDocuments(before));
+        Map<String, String> newTexts = new HashMap<>(requireDocuments(after));
+        Map<String, byte[]> old = encode(oldTexts);
+        Map<String, byte[]> written = encode(newTexts);
         long oldBytes = bytes(old);
         long newBytes = bytes(written);
-        Limits.bundleSize(oldBytes);
         written.entrySet().removeIf(document -> Arrays.equals(document.getValue(), old.get(document.getKey())));
         limits.check(written, oldBytes, newBytes);
-        // The copies tell keys apart as saving does, whatever the maps of the caller take for equal.
-        return new BundleDiff(Differ.diff(new HashMap<>(before), new HashMap<>(after)));
+        return new BundleDiff(Differ.diff(oldTexts, newTexts));
     }
 
     private static long bytes(Map<String, byte[]> documents) {
@@ -284,15 +288,23 @@ public final class Naite {
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {
+        Map<String, byte[]> encoded = new LinkedHashMap<>();
+        long bytes = 0;
+        for (Map.Entry<String, String> document : requireDocuments(documents).entrySet()) {
+            Limits.documentKey(document.getKey());
+            byte[] text = Limits.documentText(document.getValue());
+            bytes += text.length;
+            Limits.bundleSize(bytes); // Before the next text takes memory too.
+            encoded.put(document.getKey(), text);
+        }
+        return encoded;
+    }
+
+    private static Map<String, String> requireDocuments(Map<String, String> documents) {
         if (documents == null) {
             throw new IllegalArgumentException("documents must not be null");
         }
-        Map<String, byte[]> encoded = new LinkedHashMap<>();
-        documents.forEach((key, text) -> {
-            Limits.documentKey(key);
-            encoded.put(key, Limits.documentText(text));
-        });
-        return encoded;
+        return documents;
     }
 
     public static final class Builder {

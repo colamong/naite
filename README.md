@@ -110,8 +110,10 @@ Good to know:
 
 **If people you do not trust send you documents, lower the limits**, for example to `1MB` and `10MB`. They also bound how
 long a comparison takes: documents made to be slow, with one letter per line, took about 3 seconds for a 10 MB bundle with
-`toUnifiedDiff()` and 13 seconds with `lines()` for each document on an M-series Mac. Usual documents take milliseconds. What you have saved already stays readable and can be restored. Without Spring, call
-`maxDocumentBytes` and `maxBundleBytes` on the builder. naite does not limit how often someone may call you.
+`toUnifiedDiff()` and 13 seconds with `lines()` for each document on an M-series Mac. Usual documents take milliseconds.
+The limits apply to what `after` changes. If `before` comes from outside too, check it with `naite.diff(Map.of(), before)`.
+What you have saved already stays readable and can be restored. Without Spring, call `maxDocumentBytes` and `maxBundleBytes`
+on the builder. naite does not limit how often someone may call you.
 
 Retention runs after each save, in the same transaction. The latest version always stays. **With both settings, a version has
 to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is

@@ -87,6 +87,7 @@ final class LineMatcher {
         if (meeting.isPresent()) { // Each part needs fewer steps than the whole, so no search gives up from here on.
             return matcher.unmatched(everything.splitAt(meeting.get()), Integer.MAX_VALUE);
         }
+        Point farthest = matcher.farthest(everything);
         int[] unique = matcher.uniqueOnBothSides(everything);
         if (unique.length == everything.shorterSide()) {
             // No other line has a partner, so pairing up the most unique lines is the best there is.
@@ -97,7 +98,7 @@ final class LineMatcher {
             divisions.add(matcher.between(unique, everything));
         }
         matcher.betweenRuns(everything).ifPresent(divisions::add);
-        divisions.add(List.of(everything));
+        divisions.add(everything.splitAt(farthest));
         Unmatched best = matcher.unmatched(divisions.getFirst(), Integer.MAX_VALUE);
         for (List<Region> division : divisions.subList(1, divisions.size())) {
             Unmatched other = new LineMatcher(before, after, maxSteps).unmatched(division, best.lines());

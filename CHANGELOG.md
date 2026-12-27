@@ -11,6 +11,7 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   `Naite.diff`. If you made one yourself, write `new BundleDiff(changes)` instead of `new BundleDiff(1, 2, changes)`.
 - Comparing large documents that differ a lot takes milliseconds instead of seconds: 10 ms instead of 2.3 s for 20,000 lines
   in another order. Where two documents differ in very many places, more lines than necessary may count as changed.
+- **Breaking:** the constructor of `NaiteProperties` in the starter takes the limits too. Settings keep working as they are.
 - naite no longer depends on `java-diff-utils`.
 
 The tables and the format are the same as in 0.1.0.
