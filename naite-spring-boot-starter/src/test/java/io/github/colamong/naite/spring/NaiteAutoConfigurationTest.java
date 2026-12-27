@@ -20,6 +20,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
@@ -28,6 +30,7 @@ import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfigu
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.AbstractDataSource;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.jdbc.support.JdbcTransactionManager;
@@ -87,7 +90,10 @@ class NaiteAutoConfigurationTest {
 
     @Test
     void prunesAsConfigured() {
-        runner.withPropertyValues("naite.retention.max-versions=2", "naite.retention.max-age=90d")
+        runner.withPropertyValues(
+                        "naite.retention.max-versions=2",
+                        "naite.retention.max-age=90d",
+                        "naite.retention.min-versions=1")
                 .run(context -> {
                     Naite naite = context.getBean(Naite.class);
                     for (int version = 0; version < 4; version++) {
@@ -118,22 +124,43 @@ class NaiteAutoConfigurationTest {
         runner.withBean(Naite.class, () -> Naite.inMemory().build())
                 .withPropertyValues("naite.retention.keep-last=100")
                 .run(context -> assertThat(context).hasFailed());
+        runner.withInitializer(context ->
+                        context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()))
+                .withPropertyValues("naite.retention.keep-last=100")
+                .run(context -> assertThatExceptionOfType(BeanCreationException.class)
+                        .isThrownBy(() -> context.getBean(Naite.class))
+                        .havingRootCause()
+                        .withMessageContaining("naite.retention.max-versions"));
     }
 
+    /** Otherwise a wrong setting could leave tables behind, or be hidden by a database that does not answer. */
     @Test
     void refusesWrongSettingsBeforeItTouchesTheDatabase() {
-        for (String wrong : List.of(
-                "naite.retention.max-versions=0",
-                "naite.retention.min-versions=0",
-                "naite.retention.max-age=0d",
-                "naite.limits.document-size=17MB")) {
-            runner.withPropertyValues(wrong).run(context -> {
-                assertThat(context).hasFailed().getFailure().hasRootCauseInstanceOf(IllegalArgumentException.class);
-                assertThat(new JdbcTemplate(DATABASE.dataSource())
-                                .queryForObject("SELECT to_regclass('naite_bundle')::text", String.class))
-                        .as(wrong)
-                        .isNull();
-            });
+        ApplicationContextRunner untouched = ownDataSource(new AbstractDataSource() {
+            @Override
+            public Connection getConnection() {
+                throw new AssertionError("asked for a connection");
+            }
+
+            @Override
+            public Connection getConnection(String user, String password) {
+                return getConnection();
+            }
+        });
+        untouched.run(context -> assertThat(context).hasFailed().getFailure().hasRootCauseInstanceOf(AssertionError.class));
+        for (String[] wrong : new String[][] {
+            {"naite.retention.max-versions=0"},
+            {"naite.retention.min-versions=0"},
+            {"naite.retention.max-age=0d"},
+            {"naite.retention.max-versions=2", "naite.retention.min-versions=3"},
+            {"naite.limits.document-size=17MB"}
+        }) {
+            untouched
+                    .withPropertyValues(wrong)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasRootCauseInstanceOf(IllegalArgumentException.class));
         }
     }
 

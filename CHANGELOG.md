@@ -11,8 +11,8 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   `Naite.diff`. If you made one yourself, write `new BundleDiff(changes)` instead of `new BundleDiff(1, 2, changes)`.
 - **Breaking:** `keep-last` is called `max-versions`: `Retention.maxVersions(100)` instead of `Retention.keepLast(100)`,
   `andMaxVersions` instead of `andKeepLast`, and `naite.retention.max-versions` instead of `naite.retention.keep-last`. It
-  does the same as before. The application does not start while the old property is set. `Retention` also has `maxVersions()`
-  and `maxAge()` instead of `count()` and `age()`.
+  does the same as before. The starter fails while the old property is set, instead of ignoring it. `Retention` also has
+  `maxVersions()` and `maxAge()` instead of `count()` and `age()`.
 - `min-versions`, or `andMinVersions(10)`, keeps the newest versions even if `max-age` has passed, so that you can still go
   back several versions in a document that had been left alone for long. It is off unless you set it.
 - **Retention by age keeps more.** The age of a version now counts from the save that replaced it, not from its own save. Before,
