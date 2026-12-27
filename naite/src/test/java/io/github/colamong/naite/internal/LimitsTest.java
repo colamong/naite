@@ -20,8 +20,11 @@ class LimitsTest {
 
     @Test
     void rejectsUnpairedSurrogateInsteadOfReplacingIt() {
-        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("a\uD83D"));
-        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentKey("a\uDE00b"));
+        for (String broken : new String[] {"a\uD83D", "a\uDE00b", "\uDE00\uD83D", "\uD83D\uD83D\uDE00", "😀\uDE00", "\uD83D가"}) {
+            assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText(broken));
+            assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentKey(broken));
+        }
+        assertThat(Limits.documentText("😀a😀")).hasSize(9);
     }
 
     @Test

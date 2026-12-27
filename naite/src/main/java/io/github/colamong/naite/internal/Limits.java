@@ -1,10 +1,6 @@
 package io.github.colamong.naite.internal;
 
 import io.github.colamong.naite.Commit;
-import java.nio.ByteBuffer;
-import java.nio.CharBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
 /** Input limits. Every violation is an {@link IllegalArgumentException}. */
@@ -30,7 +26,7 @@ public final class Limits {
         return utf8("document text", text, MAX_DOCUMENT_BYTES);
     }
 
-    static void bundleSize(long bytes) {
+    public static void bundleSize(long bytes) {
         if (bytes > MAX_BUNDLE_BYTES) {
             throw new IllegalArgumentException(
                     "the documents of a bundle are longer than " + MAX_BUNDLE_BYTES + " UTF-8 bytes");
@@ -67,21 +63,14 @@ public final class Limits {
         if (value.length() > maxBytes) {
             throw tooLong(what, maxBytes);
         }
-        ByteBuffer encoded;
-        try {
-            encoded = StandardCharsets.UTF_8
-                    .newEncoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .encode(CharBuffer.wrap(value));
-        } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException(what + " contains an unpaired surrogate", e);
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        // Encoding replaces an unpaired surrogate. Decoding again to find that is faster than an encoder that reports it.
+        if (!new String(bytes, StandardCharsets.UTF_8).equals(value)) {
+            throw new IllegalArgumentException(what + " contains an unpaired surrogate");
         }
-        if (encoded.remaining() > maxBytes) {
+        if (bytes.length > maxBytes) {
             throw tooLong(what, maxBytes);
         }
-        byte[] bytes = new byte[encoded.remaining()];
-        encoded.get(bytes);
         return bytes;
     }
 
