@@ -237,6 +237,38 @@ public abstract class StorageContract {
         assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
     }
 
+    /** Versions 1 to 12 are a year old, and version 13 was saved today. */
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {
+        "-, 90, -, 12",
+        "-, 90, 10, 4",
+        "-, 90, 1, 12",
+        "-, 90, 13, 1",
+        "-, 90, 2147483647, 1",
+        "5, 90, -, 12",
+        "5, 90, 3, 11",
+        "5, 90, 5, 9",
+        "5, -, 3, 9",
+        "-, 1000, 3, 1",
+    })
+    void keepsAMinimumOfVersionsHoweverOldTheyAre(Integer max, Integer days, Integer min, long oldest) {
+        withVersions(12);
+        clock.advance(Duration.ofDays(365));
+        Retention retention = max == null ? Retention.maxAge(Duration.ofDays(days)) : Retention.maxVersions(max);
+        if (max != null && days != null) {
+            retention = retention.andMaxAge(Duration.ofDays(days));
+        }
+        if (min != null) {
+            retention = retention.andMinVersions(min);
+        }
+
+        saveVersions(newNaite().clock(clock).retention(retention).build(), 12, 1);
+
+        assertThat(numbers(naite(), bundle).boxed()).hasSize(Math.toIntExact(13 - oldest + 1)).last().isEqualTo(oldest);
+        assertThat(naite().read(bundle, oldest).documents()).containsEntry("n", String.valueOf(oldest));
+        assertThat(naite().prune(bundle, retention)).isZero();
+    }
+
     @Test
     void keepsTheVersionThatASaveReplacesHoweverOldItIs() {
         Naite naite = newNaite().clock(clock).retention(Retention.maxAge(Duration.ofDays(90))).build();
@@ -261,7 +293,8 @@ public abstract class StorageContract {
             clock.advance(Duration.ofNanos(random.nextInt(4000))); // Times are stored in microseconds.
             int count = 1 + random.nextInt(20);
             Duration age = Duration.ofNanos(1 + random.nextInt(40_000));
-            Retention retention = Retention.maxVersions(count).andMaxAge(age);
+            int min = 1 + random.nextInt(count);
+            Retention retention = Retention.maxVersions(count).andMaxAge(age).andMinVersions(min);
             Naite pruning = newNaite().clock(clock).retention(retention).build();
             Map<String, String> state = Map.of("n", String.valueOf(i));
             int way = i == 0 ? 0 : random.nextInt(3);
@@ -277,7 +310,7 @@ public abstract class StorageContract {
 
             Instant start = clock.instant().truncatedTo(ChronoUnit.MICROS).minus(age);
             savedAt.keySet().removeIf(version -> version <= latest - count
-                    || version < latest && savedAt.get(version + 1).isBefore(start));
+                    || version <= latest - min && savedAt.get(version + 1).isBefore(start));
             assertThat(numbers(naite(), bundle)).containsExactlyElementsOf(savedAt.descendingKeySet());
         }
     }

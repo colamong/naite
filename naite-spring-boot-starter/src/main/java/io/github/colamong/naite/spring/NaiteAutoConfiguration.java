@@ -44,11 +44,18 @@ public class NaiteAutoConfiguration {
     }
 
     private static Optional<Retention> retention(NaiteProperties.Retention limits) {
-        Optional<Retention> count = Optional.ofNullable(limits.maxVersions()).map(Retention::maxVersions);
-        if (limits.maxAge() == null) {
-            return count;
+        if (limits.maxVersions() == null && limits.maxAge() == null && limits.minVersions() == null) {
+            return Optional.empty();
         }
-        return Optional.of(count.map(retention -> retention.andMaxAge(limits.maxAge()))
-                .orElseGet(() -> Retention.maxAge(limits.maxAge())));
+        // The highest maximum removes nothing. It lets a wrong minimum fail even if nothing else is set.
+        Retention retention =
+                Retention.maxVersions(Optional.ofNullable(limits.maxVersions()).orElse(Integer.MAX_VALUE));
+        if (limits.maxAge() != null) {
+            retention = retention.andMaxAge(limits.maxAge());
+        }
+        if (limits.minVersions() != null) {
+            retention = retention.andMinVersions(limits.minVersions());
+        }
+        return Optional.of(retention);
     }
 }

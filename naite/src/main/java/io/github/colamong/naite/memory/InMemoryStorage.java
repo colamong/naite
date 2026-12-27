@@ -163,8 +163,9 @@ public final class InMemoryStorage implements BundleStorage {
                     .findFirst()
                     .orElse(head.createdAt().isBefore(cutoff.since()) ? head.version() + 1 : head.version());
             // The version before that one was the latest until then.
+            long firstByAge = Math.min(head.version() - cutoff.minVersions() + 1, firstSavedInTime - 1);
             NavigableMap<Long, HistoryRow> kept =
-                    new TreeMap<>(bundle.history().tailMap(Math.max(firstByCount, firstSavedInTime - 1), true));
+                    new TreeMap<>(bundle.history().tailMap(Math.max(firstByCount, firstByAge), true));
             int removed = bundle.history().size() - kept.size();
             bundle = new Bundle(head, bundle.docs(), kept);
             return removed;

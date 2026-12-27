@@ -130,6 +130,29 @@ class NaiteAutoConfigurationTest {
     }
 
     @Test
+    void keepsAMinimumAsConfigured() {
+        runner.withPropertyValues("naite.retention.max-age=1ms", "naite.retention.min-versions=3").run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            for (int version = 0; version < 5; version++) {
+                naite.save(bundle, version, Map.of("a", "text " + version));
+                Thread.sleep(5);
+            }
+            assertThat(naite.versions(bundle)).extracting("version").containsExactly(5L, 4L, 3L);
+        });
+        runner.withPropertyValues("naite.retention.min-versions=3").run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            for (int version = 0; version < 5; version++) {
+                naite.save(bundle + "-alone", version, Map.of("a", "text " + version));
+            }
+            assertThat(naite.versions(bundle + "-alone")).hasSize(5);
+        });
+        runner.withPropertyValues("naite.retention.max-versions=2", "naite.retention.min-versions=3")
+                .run(context -> assertThat(context).hasFailed());
+        runner.withPropertyValues("naite.retention.min-versions=0")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
     void countsAnAgeWithoutAUnitInDays() {
         runner.withPropertyValues("naite.retention.max-age=90")
                 .run(context -> assertThat(context.getBean(NaiteProperties.class).retention().maxAge())

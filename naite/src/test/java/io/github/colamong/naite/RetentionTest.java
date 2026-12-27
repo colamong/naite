@@ -26,6 +26,28 @@ class RetentionTest {
         assertThat(retention).isEqualTo(Retention.maxAge(Duration.ofDays(1)).andMaxVersions(3));
     }
 
+    @Test
+    void keepsAMinimumWhateverTheOrder() {
+        Duration age = Duration.ofDays(90);
+        Retention retention = Retention.maxAge(age).andMinVersions(10).andMaxVersions(100);
+
+        assertThat(retention.minVersions()).hasValue(10);
+        assertThat(retention).isEqualTo(Retention.maxVersions(100).andMinVersions(10).andMaxAge(age));
+        assertThat(Retention.maxAge(age).minVersions()).isEmpty();
+    }
+
+    @Test
+    void rejectsAMinimumThatCannotBeKept() {
+        assertThatIllegalArgumentException().isThrownBy(() -> Retention.maxVersions(5).andMinVersions(0));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> Retention.maxVersions(5).andMinVersions(10))
+                .withMessageContaining("minimum of 10")
+                .withMessageContaining("maximum of 5");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> Retention.maxAge(Duration.ofDays(1)).andMinVersions(10).andMaxVersions(5));
+        assertThat(Retention.maxVersions(5).andMinVersions(5).minVersions()).hasValue(5);
+    }
+
     /** A static method called on an instance would drop the limit that is already there. */
     @Test
     void doesNotCompileWhenALimitWouldBeDropped(@TempDir Path output) {

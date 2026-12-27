@@ -11,7 +11,7 @@ import org.springframework.util.unit.DataSize;
  * Settings of naite.
  *
  * @param schema how the tables are created
- * @param retention which versions to keep; without any limit, all of them
+ * @param retention which versions to remove; without a maximum, none
  * @param limits how long documents may be
  */
 @ConfigurationProperties("naite")
@@ -26,12 +26,15 @@ public record NaiteProperties(
     public record Schema(@DefaultValue("true") boolean create) {}
 
     /**
-     * Which versions to keep. After each save, versions that break any of the limits are removed.
+     * Which versions to remove after each save. The latest one always stays.
      *
      * @param maxVersions how many of the newest versions may stay
-     * @param maxAge how long to keep versions after a newer one replaced them; a number without a unit counts days
+     * @param maxAge how long versions may stay after a newer one replaced them; a number without a unit counts days
+     * @param minVersions how many of the newest versions stay even if they are older than max-age; leave it out if
+     *     everything has to be gone after max-age
      */
-    public record Retention(Integer maxVersions, @DurationUnit(ChronoUnit.DAYS) Duration maxAge) {}
+    public record Retention(
+            Integer maxVersions, @DurationUnit(ChronoUnit.DAYS) Duration maxAge, Integer minVersions) {}
 
     /**
      * How long documents may be in UTF-8. Lower the limits if people you do not trust send you documents. The defaults

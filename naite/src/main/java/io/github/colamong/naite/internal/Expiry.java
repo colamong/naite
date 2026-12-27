@@ -15,7 +15,8 @@ public final class Expiry {
     public static Cutoff cutoff(Retention retention, Instant now) {
         return new Cutoff(
                 retention.maxVersions().isPresent() ? retention.maxVersions().getAsInt() : Long.MAX_VALUE,
-                retention.maxAge().map(age -> before(now, age)).orElse(Instant.MIN));
+                retention.maxAge().map(age -> before(now, age)).orElse(Instant.MIN),
+                retention.minVersions().orElse(1));
     }
 
     /** In microseconds, like the times of the versions. Otherwise a version that was just replaced could be too old. */
