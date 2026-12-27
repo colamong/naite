@@ -3,6 +3,7 @@ package io.github.colamong.naite.internal;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.CorruptedVersionException;
@@ -15,11 +16,14 @@ import io.github.colamong.naite.spi.HeadDoc;
 import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +33,21 @@ class VersionWriterTest {
 
     private final InMemoryStorage storage = new InMemoryStorage();
     private final Naite naite = Naite.using(storage).build();
+
+    /** The bundle is locked meanwhile. Comparing every document with every other one would take many seconds here. */
+    @Test
+    void renamesManyDocumentsInTimeThatGrowsWithTheirNumber() {
+        int count = 150_000;
+        naite.save(BUNDLE, 0, documents("old-", count));
+
+        assertTimeout(Duration.ofSeconds(5), () -> naite.save(BUNDLE, 1, documents("new-", count)));
+
+        assertThat(naite.latest(BUNDLE).orElseThrow().documents()).hasSize(count).containsKey("new-0");
+    }
+
+    private static Map<String, String> documents(String prefix, int count) {
+        return IntStream.range(0, count).boxed().collect(Collectors.toMap(i -> prefix + i, i -> ""));
+    }
 
     @Test
     void writesAKeyframeAfter128Deltas() {

@@ -13,12 +13,14 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Adds one version: the new documents go to the head, and the way back goes to the history. */
 public final class VersionWriter {
@@ -57,11 +59,12 @@ public final class VersionWriter {
         }
     }
 
-    private Collection<String> removals(Edit edit) {
+    /** A set, because the save asks for each document whether it is in there. */
+    private Set<String> removals(Edit edit) {
         if (edit.whole()) {
             return docs.keySet().stream()
                     .filter(key -> !edit.puts().containsKey(key))
-                    .toList();
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
         }
         for (String key : edit.removals()) {
             if (!docs.containsKey(key)) {
@@ -73,7 +76,7 @@ public final class VersionWriter {
 
     private long save(
             Edit edit, SizeLimits limits, Commit commit, Optional<Cutoff> cutoff, Instant now) {
-        Collection<String> removals = removals(edit);
+        Set<String> removals = removals(edit);
         Map<String, byte[]> hashes = new HashMap<>();
         docs.forEach((key, doc) -> hashes.put(key, doc.hash()));
         if (head.version() > 0) {
@@ -145,7 +148,7 @@ public final class VersionWriter {
         }
     }
 
-    private void requireFits(SizeLimits limits, Map<String, byte[]> written, Collection<String> removals) {
+    private void requireFits(SizeLimits limits, Map<String, byte[]> written, Set<String> removals) {
         long before = docs.values().stream().mapToLong(HeadDoc::size).sum();
         long bytes = before;
         for (String key : removals) {
@@ -159,7 +162,7 @@ public final class VersionWriter {
     }
 
     /** Bounds the rows, the bytes and the expanded text that reading an old version takes. */
-    private boolean needsKeyframe(Map<String, byte[]> written, Collection<String> removals) {
+    private boolean needsKeyframe(Map<String, byte[]> written, Set<String> removals) {
         long storedBytes = docs.values().stream().mapToLong(HeadDoc::storedSize).sum();
         long textBytes = docs.values().stream().mapToLong(HeadDoc::size).sum();
         // Assumes that the versions since the last keyframe changed as much as this one.
@@ -192,7 +195,7 @@ public final class VersionWriter {
     }
 
     private List<UndoPayload.Entry> wayBack(
-            Map<String, byte[]> written, Collection<String> removals, List<HeadContent> added) {
+            Map<String, byte[]> written, Set<String> removals, List<HeadContent> added) {
         List<HeadDoc> lost = new ArrayList<>();
         written.keySet().stream().filter(docs::containsKey).map(docs::get).forEach(lost::add);
         removals.stream().map(docs::get).forEach(lost::add);
