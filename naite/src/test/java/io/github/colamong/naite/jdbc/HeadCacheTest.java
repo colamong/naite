@@ -132,6 +132,27 @@ class HeadCacheTest {
         assertThat(forgetful.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1"));
     }
 
+    /** A connection of a pool may still have settings from whoever used it before. */
+    @Test
+    void removesNothingWhateverIsSetOnTheConnection() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        HikariConfig config = new HikariConfig();
+        DATABASE.dataSource().copyStateTo(config);
+        config.setPoolName(null);
+        config.setMaximumPoolSize(1);
+        config.setConnectionInitSql("SELECT set_config('naite.saved', id::text, false) FROM naite_bundle WHERE name = '"
+                + bundle + "'");
+        try (HikariDataSource pool = new HikariDataSource(config)) {
+            Naite pruning = Naite.jdbc(pool).retention(Retention.maxVersions(1)).build();
+            assertThat(pruning.latest(bundle)).isPresent();
+            other.save(bundle, 1, Map.of("a", "2"));
+
+            assertThatExceptionOfType(VersionConflictException.class)
+                    .isThrownBy(() -> pruning.save(bundle, 1, Map.of("a", "lost")));
+        }
+        assertThat(forgetful.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1"));
+    }
+
     @Test
     void refusesSerializableAsBefore() {
         naite.save(bundle, 0, Map.of("a", "1"));

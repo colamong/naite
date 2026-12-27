@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /** One write. The bundle row is locked, or does not exist yet. */
 final class PostgresSession implements WriteSession {
@@ -93,7 +94,7 @@ final class PostgresSession implements WriteSession {
                  WHERE id = ? AND head_version = ? AND head_created_at = ? AND head_hash = ?
                    AND next_doc_id = ? AND undo_count = ? AND undo_bytes = ?
                    AND current_setting('transaction_isolation') <> 'serializable'
-                RETURNING id, set_config('naite.saved', id::text, true)
+                RETURNING id, set_config('naite.saved', ?, true)
             )""";
 
     private static final String REMOVED = """
@@ -176,9 +177,9 @@ final class PostgresSession implements WriteSession {
 
     /**
      * Does nothing unless this transaction saved the bundle. The latest version cannot tell, because someone else may have
-     * saved the same text at the same time. The setting that can ends with the transaction.
+     * saved the same text at the same time. The setting can, because each save sets it to a value of its own.
      */
-    private static final String PRUNE_SAVED = PRUNE.formatted(" AND id::text = current_setting('naite.saved', true)");
+    private static final String PRUNE_SAVED = PRUNE.formatted(" AND current_setting('naite.saved', true) = ?");
 
     private static final String COMMIT = ";COMMIT";
 
@@ -390,6 +391,8 @@ final class PostgresSession implements WriteSession {
             parameters.add(before.nextDocId());
             parameters.add(before.undoCount());
             parameters.add(before.undoBytes());
+            String save = UUID.randomUUID().toString();
+            parameters.add(save);
 
             if (!update.removals().isEmpty()) {
                 parameters.addIntegers(update.removals().stream());
@@ -412,6 +415,7 @@ final class PostgresSession implements WriteSession {
 
             if (update.cutoff().isPresent()) {
                 parameters.add(bundle);
+                parameters.add(save);
                 addCutoff(parameters, update.cutoff().get());
             }
             statement.execute();
