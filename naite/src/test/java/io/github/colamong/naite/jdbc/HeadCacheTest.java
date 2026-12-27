@@ -115,6 +115,23 @@ class HeadCacheTest {
         assertThat(other.versions(bundle)).hasSize(1);
     }
 
+    /** Nothing in the rows tells whose version it is, only who wrote them. */
+    @Test
+    void removesNothingWhenSomeoneElseSavedTheSame() {
+        Clock stopped = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+        Naite pruning = Naite.jdbc(DATABASE.dataSource())
+                .clock(stopped)
+                .retention(Retention.maxVersions(1))
+                .build();
+        pruning.save(bundle, 0, Map.of("a", "1"));
+        Naite.jdbc(DATABASE.dataSource()).clock(stopped).build().save(bundle, 1, Map.of("a", "2"));
+
+        assertThatExceptionOfType(VersionConflictException.class)
+                .isThrownBy(() -> pruning.save(bundle, 1, Map.of("a", "2")));
+
+        assertThat(forgetful.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1"));
+    }
+
     @Test
     void refusesSerializableAsBefore() {
         naite.save(bundle, 0, Map.of("a", "1"));
@@ -143,6 +160,18 @@ class HeadCacheTest {
             assertThatExceptionOfType(CorruptedVersionException.class)
                     .isThrownBy(() -> naite.save(bundle, 1, state));
         }
+        assertThat(naite.versions(bundle)).hasSize(1);
+    }
+
+    /** The text would be stored under a key that nobody asked for. */
+    @Test
+    void refusesToReplaceADocumentWhoseKeyIsDamaged() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        DATABASE.execute("UPDATE naite_head SET doc_key = 'b' WHERE bundle_id = "
+                + "(SELECT id FROM naite_bundle WHERE name = '" + bundle + "')");
+
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> naite.save(bundle, 1, Map.of("a", "2")));
         assertThat(naite.versions(bundle)).hasSize(1);
     }
 
@@ -199,7 +228,7 @@ class HeadCacheTest {
     }
 
     @Test
-    void doesNotTryAgainWhenTheDatabaseFails() throws SQLException {
+    void savesAgainAfterTheDatabaseRefusedASave() throws SQLException {
         naite.save(bundle, 0, Map.of("a", "1"));
         DATABASE.execute("ALTER TABLE naite_history ADD CONSTRAINT refused CHECK (author <> 'refused')");
         try {
@@ -213,7 +242,7 @@ class HeadCacheTest {
 
     @Test
     void keepsWhatWasUsedLast() {
-        HeadCache cache = new HeadCache(3 * head(1_000).bytes());
+        HeadCache cache = new HeadCache(3 * (head(1_000).bytes() + KnownHead.bytes("a")));
         for (String name : List.of("a", "b", "c")) {
             cache.put(name, head(1_000));
         }
@@ -234,6 +263,22 @@ class HeadCacheTest {
         cache.put("e", head(1_000));
         cache.put("f", head(1_000));
         assertThat(cache.get("d")).isNotNull();
+    }
+
+    @Test
+    void countsKeysAndMessagesToo() {
+        String key = "k".repeat(1_000);
+        String message = "글".repeat(1_000);
+        Head head = new Head(1, Instant.EPOCH, new byte[32], Commit.by("a").message(message), 2, 0, 0);
+        KnownHead known =
+                new KnownHead(1, head, List.of(new HeadDoc(1, key, new byte[32], 0, 0)), Map.of(1, new byte[0]));
+        assertThat(known.bytes()).isGreaterThan(3_000);
+
+        HeadCache cache = new HeadCache(head(0).bytes() + 1_000);
+        cache.put("short", head(0));
+        cache.put("n".repeat(1_000), head(0));
+        assertThat(cache.get("n".repeat(1_000))).isNull();
+        assertThat(cache.get("short")).isNotNull();
     }
 
     private static KnownHead head(int bytes) {

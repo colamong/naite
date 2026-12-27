@@ -100,8 +100,18 @@ record KnownHead(long id, Head head, List<HeadDoc> docs, Map<Integer, byte[]> co
         return contents;
     }
 
+    /** The most that the text can take in memory. */
+    static long bytes(String text) {
+        return 2L * text.length();
+    }
+
     long bytes() {
         long bytes = BYTES_PER_BUNDLE + (long) BYTES_PER_DOCUMENT * docs.size();
+        bytes += head.commit().author().map(KnownHead::bytes).orElse(0L);
+        bytes += head.commit().message().map(KnownHead::bytes).orElse(0L);
+        for (HeadDoc doc : docs) {
+            bytes += bytes(doc.key());
+        }
         for (byte[] content : contents.values()) {
             bytes += content.length;
         }

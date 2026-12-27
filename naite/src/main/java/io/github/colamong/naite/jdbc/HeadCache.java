@@ -28,15 +28,16 @@ final class HeadCache {
 
     synchronized void put(String bundle, KnownHead head) {
         forget(bundle);
-        long added = head.bytes();
+        long added = bytes(bundle, head);
         if (added > maxBytes) {
             return;
         }
         heads.put(bundle, head);
         bytes += added;
-        Iterator<KnownHead> oldest = heads.values().iterator();
+        Iterator<Map.Entry<String, KnownHead>> oldest = heads.entrySet().iterator();
         while (bytes > maxBytes) {
-            bytes -= oldest.next().bytes();
+            Map.Entry<String, KnownHead> entry = oldest.next();
+            bytes -= bytes(entry.getKey(), entry.getValue());
             oldest.remove();
         }
     }
@@ -44,7 +45,11 @@ final class HeadCache {
     synchronized void forget(String bundle) {
         KnownHead old = heads.remove(bundle);
         if (old != null) {
-            bytes -= old.bytes();
+            bytes -= bytes(bundle, old);
         }
+    }
+
+    private static long bytes(String bundle, KnownHead head) {
+        return KnownHead.bytes(bundle) + head.bytes();
     }
 }

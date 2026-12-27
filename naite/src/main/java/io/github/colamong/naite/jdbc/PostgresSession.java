@@ -93,7 +93,7 @@ final class PostgresSession implements WriteSession {
                  WHERE id = ? AND head_version = ? AND head_created_at = ? AND head_hash = ?
                    AND next_doc_id = ? AND undo_count = ? AND undo_bytes = ?
                    AND current_setting('transaction_isolation') <> 'serializable'
-                RETURNING id
+                RETURNING id, set_config('naite.saved', id::text, true)
             )""";
 
     private static final String REMOVED = """
@@ -106,8 +106,9 @@ final class PostgresSession implements WriteSession {
             , changed AS (
                 UPDATE naite_head
                    SET content_hash = doc.hash, content_size = doc.size, content = doc.content
-                  FROM unnest(?::int[], ?::bytea[], ?::int[], ?::bytea[]) AS doc (id, hash, size, content)
-                 WHERE bundle_id = (SELECT id FROM bundle) AND doc_id = doc.id
+                  FROM unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[])
+                       AS doc (id, key, hash, size, content)
+                 WHERE bundle_id = (SELECT id FROM bundle) AND doc_id = doc.id AND doc_key = doc.key
                 RETURNING doc_id
             )""";
 
@@ -173,9 +174,11 @@ final class PostgresSession implements WriteSession {
 
     private static final String PRUNE_ANY = PRUNE.formatted("");
 
-    /** Does nothing unless the new version was saved. */
-    private static final String PRUNE_SAVED =
-            PRUNE.formatted(" AND head_version = ? AND head_created_at = ? AND head_hash = ?");
+    /**
+     * Does nothing unless this transaction saved the bundle. The latest version cannot tell, because someone else may have
+     * saved the same text at the same time. The setting that can ends with the transaction.
+     */
+    private static final String PRUNE_SAVED = PRUNE.formatted(" AND id::text = current_setting('naite.saved', true)");
 
     private static final String COMMIT = ";COMMIT";
 
@@ -342,7 +345,7 @@ final class PostgresSession implements WriteSession {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
             parameters.add(bundle);
-            addInserts(parameters, update.added());
+            addDocuments(parameters, update.added());
             statement.execute();
             try (ResultSet result = statement.getResultSet()) {
                 result.next();
@@ -392,11 +395,10 @@ final class PostgresSession implements WriteSession {
                 parameters.addIntegers(update.removals().stream());
             }
             if (!update.changed().isEmpty()) {
-                parameters.addIntegers(update.changed().stream().map(content -> content.doc().id()));
-                addContents(parameters, update.changed());
+                addDocuments(parameters, update.changed());
             }
             if (!update.added().isEmpty()) {
-                addInserts(parameters, update.added());
+                addDocuments(parameters, update.added());
             }
 
             HistoryRow row = update.superseded().orElseThrow();
@@ -410,7 +412,6 @@ final class PostgresSession implements WriteSession {
 
             if (update.cutoff().isPresent()) {
                 parameters.add(bundle);
-                addIdentity(parameters, update.head());
                 addCutoff(parameters, update.cutoff().get());
             }
             statement.execute();
@@ -425,13 +426,9 @@ final class PostgresSession implements WriteSession {
         parameters.add(head.stateHash());
     }
 
-    private static void addInserts(Parameters parameters, List<HeadContent> docs) throws SQLException {
+    private static void addDocuments(Parameters parameters, List<HeadContent> docs) throws SQLException {
         parameters.addIntegers(docs.stream().map(content -> content.doc().id()));
         parameters.addTexts(docs.stream().map(content -> content.doc().key()).toList());
-        addContents(parameters, docs);
-    }
-
-    private static void addContents(Parameters parameters, List<HeadContent> docs) throws SQLException {
         parameters.addBytes(docs.stream().map(content -> content.doc().hash()));
         parameters.addIntegers(docs.stream().map(content -> content.doc().size()));
         parameters.addBytes(docs.stream().map(HeadContent::content));
