@@ -8,8 +8,11 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 
 /** Provides a {@link Naite} that takes part in Spring transactions. Backs off if the application has its own. */
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
@@ -19,7 +22,8 @@ public class NaiteAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Naite naite(DataSource dataSource, NaiteProperties properties) {
+    Naite naite(DataSource dataSource, NaiteProperties properties, Environment environment) {
+        refuseOldName(environment);
         if (properties.schema().create()) {
             Naite.createSchema(dataSource);
         }
@@ -30,8 +34,17 @@ public class NaiteAutoConfiguration {
         return builder.build();
     }
 
+    /** Ignoring it would keep every version, and nobody would notice. */
+    private static void refuseOldName(Environment environment) {
+        String name = "naite.retention.keep-last";
+        Binder.get(environment).bind(name, String.class).ifBound(value -> {
+            throw new InvalidConfigurationPropertyValueException(
+                    name, value, "It is called naite.retention.max-versions since naite 0.3.0.");
+        });
+    }
+
     private static Optional<Retention> retention(NaiteProperties.Retention limits) {
-        Optional<Retention> count = Optional.ofNullable(limits.keepLast()).map(Retention::keepLast);
+        Optional<Retention> count = Optional.ofNullable(limits.maxVersions()).map(Retention::maxVersions);
         if (limits.maxAge() == null) {
             return count;
         }

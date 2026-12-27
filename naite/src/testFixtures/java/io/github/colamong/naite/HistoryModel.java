@@ -125,7 +125,7 @@ public final class HistoryModel {
 
     private void prune(int keep) {
         List<Long> expired = new ArrayList<>(kept.headMap(latest - keep, true).keySet());
-        assertThat(naite.prune(bundle, Retention.keepLast(keep))).isEqualTo(expired.size());
+        assertThat(naite.prune(bundle, Retention.maxVersions(keep))).isEqualTo(expired.size());
         expired.forEach(kept::remove);
     }
 

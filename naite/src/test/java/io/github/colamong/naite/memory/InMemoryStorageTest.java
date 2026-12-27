@@ -36,7 +36,7 @@ class InMemoryStorageTest extends StorageContract {
         naite.save(bundle, 0, Map.of("a", "1"));
         naite.save(bundle, 1, Map.of("a", "2"));
 
-        assertThat(naite.prune(bundle, Retention.keepLast(2))).isZero();
+        assertThat(naite.prune(bundle, Retention.maxVersions(2))).isZero();
         assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofSeconds(Long.MAX_VALUE)))).isZero();
     }
 }

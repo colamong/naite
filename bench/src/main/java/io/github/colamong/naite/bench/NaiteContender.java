@@ -74,7 +74,7 @@ final class NaiteContender implements Contender {
 
     @Override
     public void prune(String bundle, int keepLast) {
-        naite.prune(bundle, Retention.keepLast(keepLast));
+        naite.prune(bundle, Retention.maxVersions(keepLast));
     }
 
     @Override

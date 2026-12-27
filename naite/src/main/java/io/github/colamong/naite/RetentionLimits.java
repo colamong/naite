@@ -4,17 +4,17 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-record RetentionLimits(OptionalInt count, Optional<Duration> age) implements Retention {
+record RetentionLimits(OptionalInt maxVersions, Optional<Duration> maxAge) implements Retention {
 
     RetentionLimits {
-        if (count.isEmpty() && age.isEmpty()) {
-            throw new IllegalArgumentException("retention needs a count, an age, or both");
+        if (maxVersions.isEmpty() && maxAge.isEmpty()) {
+            throw new IllegalArgumentException("retention needs a maximum of versions, a maximum age, or both");
         }
-        if (count.isPresent() && count.getAsInt() < 1) {
-            throw new IllegalArgumentException("retention count must be at least 1");
+        if (maxVersions.isPresent() && maxVersions.getAsInt() < 1) {
+            throw new IllegalArgumentException("the maximum of versions must be at least 1");
         }
-        if (age.isPresent() && !age.get().isPositive()) {
-            throw new IllegalArgumentException("retention age must be positive");
+        if (maxAge.isPresent() && !maxAge.get().isPositive()) {
+            throw new IllegalArgumentException("the maximum age must be positive");
         }
     }
 }

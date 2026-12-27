@@ -8,12 +8,12 @@ import java.util.OptionalInt;
  * Which versions to keep. A version is removed when it breaks any of the given limits.
  * The latest version is always kept.
  *
- * <p>An interface, because Java then refuses {@code keepLast(100).maxAge(age)}, which would drop the count.
+ * <p>An interface, because Java then refuses {@code maxVersions(100).maxAge(age)}, which would drop the count.
  */
 public sealed interface Retention permits RetentionLimits {
 
-    /** Keeps the newest {@code count} versions, counting the latest one. */
-    static Retention keepLast(int count) {
+    /** Removes all but the newest {@code count} versions, counting the latest one. */
+    static Retention maxVersions(int count) {
         return new RetentionLimits(OptionalInt.of(count), Optional.empty());
     }
 
@@ -25,19 +25,19 @@ public sealed interface Retention permits RetentionLimits {
         return new RetentionLimits(OptionalInt.empty(), Optional.ofNullable(age));
     }
 
-    /** How many of the newest versions to keep, if that is limited. */
-    OptionalInt count();
+    /** How many of the newest versions may stay, if that is limited. */
+    OptionalInt maxVersions();
 
-    /** How long to keep versions after they were replaced, if that is limited. */
-    Optional<Duration> age();
+    /** How long versions may stay after they were replaced, if that is limited. */
+    Optional<Duration> maxAge();
 
     /** Returns a copy that also removes all but the newest {@code count} versions. */
-    default Retention andKeepLast(int count) {
-        return new RetentionLimits(OptionalInt.of(count), age());
+    default Retention andMaxVersions(int count) {
+        return new RetentionLimits(OptionalInt.of(count), maxAge());
     }
 
     /** Returns a copy that also removes versions replaced longer than {@code age} ago, even if the count would keep them. */
     default Retention andMaxAge(Duration age) {
-        return new RetentionLimits(count(), maxAge(age).age());
+        return new RetentionLimits(maxVersions(), maxAge(age).maxAge());
     }
 }

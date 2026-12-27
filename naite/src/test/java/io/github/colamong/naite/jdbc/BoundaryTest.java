@@ -46,7 +46,7 @@ class BoundaryTest {
     void keepsEmptyBundles() {
         assertKept(List.of(Map.of(), Map.of("a", "text"), Map.of(), Map.of(), Map.of("a", "")));
         assertThat(naite.diff(bundle, 1, 3).changes()).isEmpty();
-        assertThat(naite.prune(bundle, Retention.keepLast(2))).isEqualTo(3);
+        assertThat(naite.prune(bundle, Retention.maxVersions(2))).isEqualTo(3);
         assertThat(naite.read(bundle, 4).documents()).isEmpty();
     }
 

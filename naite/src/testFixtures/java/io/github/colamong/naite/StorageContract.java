@@ -139,7 +139,7 @@ public abstract class StorageContract {
                 .satisfies(e -> assertThat(e.actualVersion()).hasValue(0));
         assertThat(naite().latest(bundle)).isEmpty();
         assertThat(naite().versions(bundle)).isEmpty();
-        assertThat(naite().prune(bundle, Retention.keepLast(1))).isZero();
+        assertThat(naite().prune(bundle, Retention.maxVersions(1))).isZero();
         assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite().read(bundle, 1));
     }
 
@@ -204,14 +204,14 @@ public abstract class StorageContract {
     void keepsTheLastVersions() {
         Naite naite = withVersions(10);
 
-        assertThat(naite.prune(bundle, Retention.keepLast(3))).isEqualTo(7);
+        assertThat(naite.prune(bundle, Retention.maxVersions(3))).isEqualTo(7);
 
         assertThat(numbers(naite, bundle)).containsExactly(10L, 9L, 8L);
         for (long version = 8; version <= 10; version++) {
             assertThat(naite.read(bundle, version).documents()).containsEntry("n", String.valueOf(version));
         }
         assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.read(bundle, 7));
-        assertThat(naite.prune(bundle, Retention.keepLast(3))).isZero();
+        assertThat(naite.prune(bundle, Retention.maxVersions(3))).isZero();
     }
 
     @Test
@@ -231,9 +231,9 @@ public abstract class StorageContract {
     @Test
     void removesVersionsThatBreakEitherLimit() {
         Naite naite = withVersions(5);
-        assertThat(naite.prune(bundle, Retention.keepLast(4).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(2);
+        assertThat(naite.prune(bundle, Retention.maxVersions(4).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(2);
         assertThat(numbers(naite, bundle)).containsExactly(5L, 4L, 3L);
-        assertThat(naite.prune(bundle, Retention.keepLast(2).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(1);
+        assertThat(naite.prune(bundle, Retention.maxVersions(2).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(1);
         assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
     }
 
@@ -261,7 +261,7 @@ public abstract class StorageContract {
             clock.advance(Duration.ofNanos(random.nextInt(4000))); // Times are stored in microseconds.
             int count = 1 + random.nextInt(20);
             Duration age = Duration.ofNanos(1 + random.nextInt(40_000));
-            Retention retention = Retention.keepLast(count).andMaxAge(age);
+            Retention retention = Retention.maxVersions(count).andMaxAge(age);
             Naite pruning = newNaite().clock(clock).retention(retention).build();
             Map<String, String> state = Map.of("n", String.valueOf(i));
             int way = i == 0 ? 0 : random.nextInt(3);
@@ -324,13 +324,13 @@ public abstract class StorageContract {
         naite.save(bundle, 0, Map.of("a", "1"));
         naite.save(bundle, 1, Map.of("a", "2"));
 
-        assertThat(naite.prune(bundle, Retention.keepLast(2))).isZero();
+        assertThat(naite.prune(bundle, Retention.maxVersions(2))).isZero();
         assertThat(naite.read(bundle, 1).createdAt()).isEqualTo(antiquity.instant());
     }
 
     @Test
     void prunesWhileSavingWhenAskedTo() {
-        Naite naite = newNaite().clock(clock).retention(Retention.keepLast(3)).build();
+        Naite naite = newNaite().clock(clock).retention(Retention.maxVersions(3)).build();
         saveVersions(naite, 0, 10);
 
         assertThat(numbers(naite, bundle)).containsExactly(10L, 9L, 8L);
@@ -381,7 +381,7 @@ public abstract class StorageContract {
         clock.advance(Duration.ofDays(-365));
         saveVersions(naite, 2, 3);
 
-        assertThat(naite.prune(bundle, Retention.keepLast(2))).isEqualTo(3);
+        assertThat(naite.prune(bundle, Retention.maxVersions(2))).isEqualTo(3);
         assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
     }
 
@@ -404,7 +404,7 @@ public abstract class StorageContract {
     void erasesContentWithoutReusingVersionNumbers() {
         Naite naite = withVersions(5);
         naite.save(bundle, 5, Map.of());
-        naite.prune(bundle, Retention.keepLast(1));
+        naite.prune(bundle, Retention.maxVersions(1));
 
         assertThat(naite.latest(bundle).orElseThrow().documents()).isEmpty();
         assertThat(numbers(naite, bundle)).containsExactly(6L);
@@ -481,7 +481,7 @@ public abstract class StorageContract {
     @Test
     void repairPrunesAndLimitsLikeASave() {
         withVersions(5);
-        Naite pruning = newNaite().clock(clock).retention(Retention.keepLast(2)).build();
+        Naite pruning = newNaite().clock(clock).retention(Retention.maxVersions(2)).build();
         String quarter = "a".repeat(16 * MIB);
 
         assertThatIllegalArgumentException().isThrownBy(() -> pruning.repair(
@@ -559,7 +559,7 @@ public abstract class StorageContract {
             assertThat(naite.read(bundle, version).documents())
                     .isEqualTo(Map.of("n", String.valueOf(version), "same", "그대로"));
         }
-        naite.prune(bundle, Retention.keepLast(150));
+        naite.prune(bundle, Retention.maxVersions(150));
         assertThat(naite.read(bundle, 251).documents()).containsEntry("n", "251");
     }
 

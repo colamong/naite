@@ -105,7 +105,7 @@ class PostgresConcurrencyTest {
 
     @Test
     void readersNeverSeeAMixOfVersions() throws Exception {
-        Naite pruning = Naite.jdbc(DATABASE.dataSource()).retention(Retention.keepLast(30)).build();
+        Naite pruning = Naite.jdbc(DATABASE.dataSource()).retention(Retention.maxVersions(30)).build();
         pruning.save(bundle, 0, state(1));
         AtomicBoolean writing = new AtomicBoolean(true);
         try (ExecutorService pool = Executors.newFixedThreadPool(8)) {

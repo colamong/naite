@@ -71,7 +71,7 @@ class PostgresTransactionTest {
             assertThat(naite.latest(bundle).orElseThrow().version()).isEqualTo(1);
 
             naite.on(connection).save(bundle, 1, Map.of("a", "3"));
-            naite.on(connection).prune(bundle, Retention.keepLast(1));
+            naite.on(connection).prune(bundle, Retention.maxVersions(1));
             connection.commit();
         }
         assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "3"));
@@ -127,7 +127,7 @@ class PostgresTransactionTest {
     private void assertRefusesToWrite(Naite naite) {
         assertThatIllegalStateException().isThrownBy(() -> naite.save(bundle, 1, Map.of()));
         assertThatIllegalStateException().isThrownBy(() -> naite.save(bundle + "-new", 0, Map.of()));
-        assertThatIllegalStateException().isThrownBy(() -> naite.prune(bundle, Retention.keepLast(1)));
+        assertThatIllegalStateException().isThrownBy(() -> naite.prune(bundle, Retention.maxVersions(1)));
     }
 
     @Test
@@ -169,7 +169,7 @@ class PostgresTransactionTest {
                     () -> naite.latest(bundle),
                     () -> naite.read(bundle, 9),
                     () -> naite.versions(bundle),
-                    () -> naite.prune(bundle, Retention.keepLast(1)));
+                    () -> naite.prune(bundle, Retention.maxVersions(1)));
             for (Callable<?> call : calls) {
                 try {
                     call.call();
@@ -189,7 +189,7 @@ class PostgresTransactionTest {
     void savesInTwoRoundTrips(boolean retention) throws SQLException {
         naite.save(bundle, 0, Map.of("a", "1", "b", "1", "c", "1"));
 
-        List<String> calls = callsOf(retention ? Optional.of(Retention.keepLast(2)) : Optional.empty(), watched ->
+        List<String> calls = callsOf(retention ? Optional.of(Retention.maxVersions(2)) : Optional.empty(), watched ->
                 watched.save(bundle, 1, Map.of("a", "1", "b", "2", "d", "1")));
 
         assertThat(calls).containsExactly("statement", "statement", "commit while idle");
@@ -212,7 +212,7 @@ class PostgresTransactionTest {
         }
 
         List<String> calls = callsOf(Optional.empty(), watched ->
-                assertThat(watched.prune(bundle, Retention.keepLast(2))).isEqualTo(3));
+                assertThat(watched.prune(bundle, Retention.maxVersions(2))).isEqualTo(3));
 
         assertThat(calls).containsExactly("statement", "commit while idle");
         assertThat(naite.versions(bundle)).hasSize(2);
@@ -275,19 +275,19 @@ class PostgresTransactionTest {
     void refusesSerializableWhateverTheBundleLooksLike() throws SQLException {
         try (Connection connection = transaction(Connection.TRANSACTION_SERIALIZABLE)) {
             Naite joined = naite.on(connection);
-            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.keepLast(1)));
+            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.maxVersions(1)));
             assertThatIllegalStateException().isThrownBy(() -> joined.save(bundle, 1, Map.of()));
 
             naite.save(bundle, 0, Map.of("a", "1"));
             assertThatIllegalStateException().isThrownBy(() -> joined.save(bundle, 1, Map.of()));
-            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.keepLast(1)));
+            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.maxVersions(1)));
             connection.rollback();
         }
         try (Connection connection = transaction(Connection.TRANSACTION_SERIALIZABLE)) {
             Naite joined = naite.on(connection);
             assertThat(joined.latest(bundle)).isPresent(); // The snapshot starts here.
             naite.save(bundle, 1, Map.of("a", "2"));
-            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.keepLast(1)));
+            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.maxVersions(1)));
             assertThatIllegalStateException().isThrownBy(() -> joined.save(bundle, 1, Map.of()));
             connection.rollback();
         }
@@ -366,14 +366,14 @@ class PostgresTransactionTest {
         config.addDataSourceProperty(property, value);
         config.addDataSourceProperty("cleanupSavepoints", "true");
         try (HikariDataSource pool = new HikariDataSource(config)) {
-            Naite naite = Naite.jdbc(pool).retention(Retention.keepLast(5)).build();
+            Naite naite = Naite.jdbc(pool).retention(Retention.maxVersions(5)).build();
             for (int version = 0; version < 8; version++) {
                 naite.save(bundle, version, Map.of("a", "글 " + version, "key-" + version, "\\ ' \" {,}"));
             }
             assertThatExceptionOfType(VersionConflictException.class)
                     .isThrownBy(() -> naite.save(bundle, 3, Map.of()));
             assertThat(naite.versions(bundle)).hasSize(5);
-            assertThat(naite.prune(bundle, Retention.keepLast(5).andMaxAge(Duration.ofDays(1)))).isZero();
+            assertThat(naite.prune(bundle, Retention.maxVersions(5).andMaxAge(Duration.ofDays(1)))).isZero();
             for (int version = 4; version <= 8; version++) {
                 assertThat(naite.read(bundle, version).documents())
                         .isEqualTo(Map.of("a", "글 " + (version - 1), "key-" + (version - 1), "\\ ' \" {,}"));

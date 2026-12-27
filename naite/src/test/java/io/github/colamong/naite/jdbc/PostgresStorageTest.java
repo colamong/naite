@@ -63,7 +63,7 @@ class PostgresStorageTest extends StorageContract {
         naite.save(bundle, 0, Map.of("a", "1"));
         naite.save(bundle, 1, Map.of("a", "2"));
         naite.save(bundle, 2, Map.of("a", "3"));
-        naite.prune(bundle, Retention.keepLast(2));
+        naite.prune(bundle, Retention.maxVersions(2));
         AtomicLong rows = new AtomicLong();
         PostgresStorage storage = new PostgresStorage(countingRows(DataSource.class, DATABASE.dataSource(), rows));
 
@@ -99,7 +99,7 @@ class PostgresStorageTest extends StorageContract {
         }
         List<String> before = physicalRows(901);
 
-        assertThat(naite.prune(bundle, Retention.keepLast(100))).isEqualTo(900);
+        assertThat(naite.prune(bundle, Retention.maxVersions(100))).isEqualTo(900);
 
         assertThat(before).hasSize(99 + 2);
         assertThat(physicalRows(0)).isEqualTo(before);

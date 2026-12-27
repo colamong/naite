@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -86,7 +87,7 @@ class NaiteAutoConfigurationTest {
 
     @Test
     void prunesAsConfigured() {
-        runner.withPropertyValues("naite.retention.keep-last=2", "naite.retention.max-age=90d")
+        runner.withPropertyValues("naite.retention.max-versions=2", "naite.retention.max-age=90d")
                 .run(context -> {
                     Naite naite = context.getBean(Naite.class);
                     for (int version = 0; version < 4; version++) {
@@ -100,8 +101,20 @@ class NaiteAutoConfigurationTest {
             naite.save(bundle + "-age", 1, Map.of("a", "2"));
             assertThat(naite.versions(bundle + "-age")).hasSize(2);
         });
-        runner.withPropertyValues("naite.retention.keep-last=0")
+        runner.withPropertyValues("naite.retention.max-versions=0")
                 .run(context -> assertThat(context).hasFailed());
+    }
+
+    /** If it were ignored, versions would pile up without anyone noticing. */
+    @Test
+    void refusesTheOldNameOfMaxVersions() {
+        for (String name : List.of("naite.retention.keep-last", "naite.retention.keepLast")) {
+            runner.withPropertyValues(name + "=100").run(context -> assertThat(context)
+                    .hasFailed()
+                    .getFailure()
+                    .rootCause()
+                    .hasMessageContaining("naite.retention.max-versions"));
+        }
     }
 
     @Test
@@ -164,7 +177,7 @@ class NaiteAutoConfigurationTest {
                 assertThat(naite.versions(bundle)).hasSize(2);
                 assertThat(naite.bundles()).contains(bundle);
                 assertThat(naite.read(bundle, 2).documents()).containsEntry("a", "2");
-                assertThat(naite.prune(bundle, Retention.keepLast(1))).isEqualTo(1);
+                assertThat(naite.prune(bundle, Retention.maxVersions(1))).isEqualTo(1);
                 status.setRollbackOnly();
             });
             assertThat(naite.versions(bundle)).extracting("version").containsExactly(1L);

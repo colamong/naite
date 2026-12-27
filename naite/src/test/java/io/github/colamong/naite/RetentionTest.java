@@ -19,19 +19,19 @@ class RetentionTest {
 
     @Test
     void combinesCountAndAge() {
-        Retention retention = Retention.keepLast(3).andMaxAge(Duration.ofDays(1));
+        Retention retention = Retention.maxVersions(3).andMaxAge(Duration.ofDays(1));
 
-        assertThat(retention.count()).hasValue(3);
-        assertThat(retention.age()).contains(Duration.ofDays(1));
-        assertThat(retention).isEqualTo(Retention.maxAge(Duration.ofDays(1)).andKeepLast(3));
+        assertThat(retention.maxVersions()).hasValue(3);
+        assertThat(retention.maxAge()).contains(Duration.ofDays(1));
+        assertThat(retention).isEqualTo(Retention.maxAge(Duration.ofDays(1)).andMaxVersions(3));
     }
 
     /** A static method called on an instance would drop the limit that is already there. */
     @Test
     void doesNotCompileWhenALimitWouldBeDropped(@TempDir Path output) {
-        assertThat(compiles("Retention.keepLast(3).andMaxAge(Duration.ofDays(1))", output)).isTrue();
-        assertThat(compiles("Retention.keepLast(3).maxAge(Duration.ofDays(1))", output)).isFalse();
-        assertThat(compiles("Retention.maxAge(Duration.ofDays(1)).keepLast(3)", output)).isFalse();
+        assertThat(compiles("Retention.maxVersions(3).andMaxAge(Duration.ofDays(1))", output)).isTrue();
+        assertThat(compiles("Retention.maxVersions(3).maxAge(Duration.ofDays(1))", output)).isFalse();
+        assertThat(compiles("Retention.maxAge(Duration.ofDays(1)).maxVersions(3)", output)).isFalse();
     }
 
     private static boolean compiles(String expression, Path output) {
@@ -50,10 +50,10 @@ class RetentionTest {
 
     @Test
     void rejectsLimitsThatWouldKeepNothing() {
-        assertThatIllegalArgumentException().isThrownBy(() -> Retention.keepLast(0));
+        assertThatIllegalArgumentException().isThrownBy(() -> Retention.maxVersions(0));
         assertThatIllegalArgumentException().isThrownBy(() -> Retention.maxAge(Duration.ZERO));
         assertThatIllegalArgumentException().isThrownBy(() -> Retention.maxAge(Duration.ofSeconds(-1)));
         assertThatIllegalArgumentException().isThrownBy(() -> Retention.maxAge(null));
-        assertThatIllegalArgumentException().isThrownBy(() -> Retention.keepLast(1).andMaxAge(null));
+        assertThatIllegalArgumentException().isThrownBy(() -> Retention.maxVersions(1).andMaxAge(null));
     }
 }

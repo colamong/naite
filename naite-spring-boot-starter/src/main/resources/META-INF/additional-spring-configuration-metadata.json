@@ -1,0 +1,14 @@
+{
+  "properties": [
+    {
+      "name": "naite.retention.keep-last",
+      "type": "java.lang.Integer",
+      "deprecation": {
+        "level": "error",
+        "reason": "Renamed.",
+        "replacement": "naite.retention.max-versions",
+        "since": "0.3.0"
+      }
+    }
+  ]
+}

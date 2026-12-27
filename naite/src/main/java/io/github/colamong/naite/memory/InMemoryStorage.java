@@ -156,7 +156,7 @@ public final class InMemoryStorage implements BundleStorage {
 
         private int prune(Cutoff cutoff) {
             Head head = head();
-            long firstByCount = head.version() - cutoff.count() + 1;
+            long firstByCount = head.version() - cutoff.maxVersions() + 1;
             long firstSavedInTime = bundle.history().values().stream()
                     .filter(row -> !row.createdAt().isBefore(cutoff.since()))
                     .mapToLong(HistoryRow::version)
