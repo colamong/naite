@@ -106,6 +106,8 @@ naite.save(bundle, latest.version(), draft);
 | `naite.limits.bundle-size` | `64MB` | 묶음의 문서를 모두 합친 크기에 같은 제한을 겁니다. 낮출 수만 있습니다 |
 
 **모르는 사람이 올린 문서를 받는다면 제한을 낮추세요.** 예를 들어 `1MB`와 `10MB`로 정합니다. 비교에 걸리는 시간도 함께 줄어듭니다.
+일부러 느리게 만든 문서(한 글자 줄로만 채움)를 M 시리즈 Mac에서 재면 10MB 묶음에 `toUnifiedDiff()`는 약 3초, 문서마다 `lines()`를
+부르면 약 13초 걸립니다. 보통 문서는 밀리초 안에 끝납니다.
 이미 저장한 문서는 그대로 읽고 복원할 수 있습니다. Spring 없이 쓸 때는 빌더의 `maxDocumentBytes`와 `maxBundleBytes`를 부릅니다.
 한 사람이 요청을 너무 자주 보내는 것은 naite가 막지 않습니다.
 

@@ -109,7 +109,8 @@ Good to know:
 | `naite.limits.bundle-size` | `64MB` | The same for all documents of a bundle together. Can only be lowered |
 
 **If people you do not trust send you documents, lower the limits**, for example to `1MB` and `10MB`. They also bound how
-long a comparison takes. What you have saved already stays readable and can be restored. Without Spring, call
+long a comparison takes: documents made to be slow, with one letter per line, took about 3 seconds for a 10 MB bundle with
+`toUnifiedDiff()` and 13 seconds with `lines()` for each document on an M-series Mac. Usual documents take milliseconds. What you have saved already stays readable and can be restored. Without Spring, call
 `maxDocumentBytes` and `maxBundleBytes` on the builder. naite does not limit how often someone may call you.
 
 Retention runs after each save, in the same transaction. The latest version always stays. **With both settings, a version has
