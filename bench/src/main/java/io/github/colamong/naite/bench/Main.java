@@ -27,6 +27,8 @@ final class Main {
     private static final Function<Database, Contender> NAITE_CHANGES =
             database -> new NaiteContender(
                     database, NaiteContender.Input.CHANGES, NaiteContender.HeadCache.DEFAULT);
+    private static final Function<Database, Contender> NAITE_CHANGES_NO_CACHE =
+            database -> new NaiteContender(database, NaiteContender.Input.CHANGES, NaiteContender.HeadCache.OFF);
     private static final List<Function<Database, Contender>> TOOLS = List.of(
             database -> new JaversContender(database, JaversContender.Lookup.BY_DOCUMENT),
             database -> new JaversContender(database, JaversContender.Lookup.BY_COMMIT_PROPERTY),
@@ -94,10 +96,12 @@ final class Main {
             report.judgeMedianAtMost(11, SizeSuite.METRIC, 0.25);
         }
         if (parts.contains("speed")) {
+            List<Function<Database, Contender>> both = new ArrayList<>(contenders);
+            both.add(1, NAITE_CHANGES_NO_CACHE);
             List<String> metrics =
                     List.of(ReadSuite.LATEST, ReadSuite.RANDOM, ReadSuite.LIST, ReadSuite.DIFF, ReadSuite.SAVE);
             for (Corpus corpus : Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 5, 8, 9))) {
-                new ReadSuite(report, 10, quick ? 1_000 : 10_000).run(corpus, contenders, metrics);
+                new ReadSuite(report, 10, quick ? 1_000 : 10_000).run(corpus, both, metrics);
                 for (String metric : metrics) {
                     report.judgeAtMost(12, corpus.name(), metric + " p99", TOOL_NAMES, 1);
                 }
@@ -126,7 +130,11 @@ final class Main {
 
     private static void read(Report report, boolean quick) {
         for (Corpus corpus : Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 2, 3, 4, 5, 7, 8, 9, 10))) {
-            new ReadSuite(report, 10, quick ? 1_000 : 10_000).run(corpus, List.of(NAITE, NAITE_NO_CACHE, TEXT, ZSTD), List.of(ReadSuite.LATEST, ReadSuite.RANDOM));
+            new ReadSuite(report, 10, quick ? 1_000 : 10_000)
+                    .run(
+                            corpus,
+                            List.of(NAITE, NAITE_NO_CACHE, TEXT, ZSTD),
+                            List.of(ReadSuite.LATEST, ReadSuite.RANDOM));
             report.judgeAtMost(3, corpus.name(), ReadSuite.LATEST + " p99", SNAPSHOTS, 1.5);
             if (corpus.versions().size() == 100) {
                 report.judgeAtMost(4, corpus.name(), ReadSuite.RANDOM + " p99", SNAPSHOTS, 3);
