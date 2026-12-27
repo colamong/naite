@@ -18,16 +18,18 @@ public record KnownText(byte[] stateHash, Map<String, String> documents, long by
     /** A rough guess of what the objects around a document take. */
     private static final int BYTES_PER_DOCUMENT = 200;
 
+    private static final int BYTES_PER_BUNDLE = 400;
+
     /** @param snapshot what {@code latest} was restored to */
     public static KnownText of(StoredVersion latest, Snapshot snapshot) {
-        long bytes = 0;
+        long bytes = BYTES_PER_BUNDLE;
         for (HeadContent content : latest.headDocs()) {
             String key = content.doc().key();
             int length = snapshot.documents().get(key).length();
             boolean ascii = length == content.doc().size(); // In UTF-8, and then a string takes a byte per character.
             bytes += BYTES_PER_DOCUMENT + RecentlyUsed.bytes(key) + (ascii ? length : 2L * length);
         }
-        return new KnownText(latest.head().stateHash(), snapshot.documents(), bytes);
+        return new KnownText(latest.head().stateHash().clone(), snapshot.documents(), bytes);
     }
 
     public boolean belongsTo(Head head) {

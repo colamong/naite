@@ -319,6 +319,7 @@ public final class Naite {
             return work.get();
         } catch (CorruptedVersionException e) {
             storage.forget(bundle); // Someone may put the rows right.
+            latestTexts.forget(bundle); // It would hide the damage that was just found.
             throw new CorruptedVersionException(bundle, e);
         } catch (NewerFormatException e) {
             throw new NewerFormatException(bundle, e);

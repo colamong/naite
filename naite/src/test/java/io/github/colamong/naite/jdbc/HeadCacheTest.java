@@ -20,6 +20,7 @@ import io.github.colamong.naite.internal.KnownText;
 import io.github.colamong.naite.internal.RecentlyUsed;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadDoc;
+import io.github.colamong.naite.spi.StoredVersion;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -235,6 +236,17 @@ class HeadCacheTest {
         assertThat(third.documents().get("a")).isSameAs(second.documents().get("a"));
     }
 
+    /** Whoever has seen the damage must not be told afterwards that all is well. */
+    @Test
+    void forgetsTheTextOnceItFindsDamage() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        assertThat(text(naite)).isEqualTo("1");
+        deleteDocument("a");
+
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 1));
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.latest(bundle));
+    }
+
     private String text(Naite reader) {
         return reader.latest(bundle).orElseThrow().documents().get("a");
     }
@@ -339,6 +351,26 @@ class HeadCacheTest {
         assertThat(knownText().bytes()).isBetween(10_000L, 11_000L);
         naite.save(bundle, 1, Map.of("korean", "글".repeat(10_000)));
         assertThat(knownText().bytes()).isBetween(20_000L, 21_000L);
+    }
+
+    @Test
+    void countsBundlesWithoutDocuments() {
+        naite.save(bundle, 0, Map.of());
+        assertThat(knownText().bytes()).isGreaterThan(300);
+    }
+
+    /** A storage of someone else may use its arrays again. */
+    @Test
+    void keepsAHashOfItsOwn() {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        StoredVersion stored = new PostgresStorage(DATABASE.dataSource())
+                .load(bundle, OptionalLong.empty())
+                .orElseThrow();
+        KnownText known = KnownText.of(stored, naite.latest(bundle).orElseThrow());
+
+        stored.head().stateHash()[0]++;
+
+        assertThat(known.belongsTo(stored.head())).isFalse();
     }
 
     private KnownText knownText() {
