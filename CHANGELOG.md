@@ -9,9 +9,16 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   16 MiB and 64 MiB. They apply to saving and comparing. What is stored already stays usable.
 - **Breaking:** `BundleDiff` has no `before()` and `after()` any more. They repeated the versions that you had passed to
   `Naite.diff`. If you made one yourself, write `new BundleDiff(changes)` instead of `new BundleDiff(1, 2, changes)`.
+- **Retention by age keeps more.** The age of a version now counts from the save that replaced it, not from its own save. Before,
+  changing a document that had been left alone for longer than the age removed the version you had just replaced, so you could
+  not go back. Old versions stay longer than before, by the time that they were the latest.
+- `naite.retention.max-age` without a unit counts days. Before, `90` meant 90 milliseconds and removed nearly everything. Write
+  `90ms` if you want that.
+- **For storages of your own:** `prune` and `apply` have to count the age the same way. The signatures are the same.
 - Comparing large documents that differ a lot takes milliseconds instead of seconds: 10 ms instead of 2.3 s for 20,000 lines
   in another order. Where two documents differ in very many places, more lines than necessary may count as changed.
-- **Breaking:** the constructor of `NaiteProperties` in the starter takes the limits too. Settings keep working as they are.
+- **Breaking:** the constructor of `NaiteProperties` in the starter takes the limits too. This only
+  matters if you call it yourself.
 - naite no longer depends on `java-diff-utils`.
 
 The tables and the format are the same as in 0.1.0.

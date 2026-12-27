@@ -104,7 +104,7 @@ Good to know:
 |---|---|---|
 | `naite.schema.create` | `true` | Creates missing tables at startup. Turn it off if Flyway or Liquibase runs [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql) |
 | `naite.retention.keep-last` | none | Keeps this many of the newest versions of a bundle |
-| `naite.retention.max-age` | none | Removes versions older than this, for example `90d` |
+| `naite.retention.max-age` | none | Removes versions that were replaced longer ago than this, for example `90d`. A number without a unit counts days |
 | `naite.limits.document-size` | `16MB` | Refuses to save or compare a new or changed document that is longer. Can only be lowered |
 | `naite.limits.bundle-size` | `64MB` | The same for all documents of a bundle together. Can only be lowered |
 
@@ -118,6 +118,9 @@ on the builder. naite does not limit how often someone may call you.
 Retention runs after each save, in the same transaction. The latest version always stays. **With both settings, a version has
 to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is
 `Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`.
+
+The age of a version counts from the save that replaced it. With `90d`, you can go back to every state that was the latest at
+some time in the last 90 days, even if it had been saved a year before.
 
 Bundles that nobody saves any more are not cleaned up by themselves. Do that from time to time:
 `naite.bundles().forEach(name -> naite.prune(name, retention))`.

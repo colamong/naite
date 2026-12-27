@@ -101,7 +101,7 @@ naite.save(bundle, latest.version(), draft);
 |---|---|---|
 | `naite.schema.create` | `true` | 시작할 때 없는 표를 만듭니다. Flyway나 Liquibase로 [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql)을 실행한다면 끄세요 |
 | `naite.retention.keep-last` | 없음 | 묶음마다 최근 버전을 이만큼 남깁니다 |
-| `naite.retention.max-age` | 없음 | 이보다 오래된 버전을 지웁니다. 예: `90d` |
+| `naite.retention.max-age` | 없음 | 새 버전으로 바뀐 지 이보다 오래된 버전을 지웁니다. 예: `90d`. 단위가 없으면 일로 셉니다 |
 | `naite.limits.document-size` | `16MB` | 새로 넣거나 고친 문서가 이보다 길면 저장과 비교를 거부합니다. 낮출 수만 있습니다 |
 | `naite.limits.bundle-size` | `64MB` | 묶음의 문서를 모두 합친 크기에 같은 제한을 겁니다. 낮출 수만 있습니다 |
 
@@ -115,6 +115,9 @@ naite.save(bundle, latest.version(), draft);
 옛 버전은 저장할 때마다 같은 트랜잭션에서 지웁니다. 최신 버전은 항상 남습니다. **둘 다 설정하면 두 조건을 모두 지킨 버전만
 남습니다.** `max-age`보다 오래된 버전은 `keep-last` 개수 안에 있어도 지워집니다. Java에서는
 `Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`로 씁니다.
+
+기간은 새 버전으로 바뀐 때부터 셉니다. `90d`로 정하면 최근 90일 동안 한 번이라도 최신이었던 상태로 돌아갈 수 있습니다. 1년 전에
+저장한 문서를 오늘 고쳐도 직전 버전은 90일 동안 남습니다.
 
 더는 저장하지 않는 묶음은 저절로 정리되지 않습니다. 가끔 직접 정리하세요.
 `naite.bundles().forEach(name -> naite.prune(name, retention))`

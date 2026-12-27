@@ -39,7 +39,10 @@ public interface BundleStorage {
         throw new UnsupportedOperationException("this storage does not list bundles");
     }
 
-    /** Removes the versions that {@code retention} does not keep and returns how many there were. */
+    /**
+     * Removes the versions that {@code retention} does not keep and returns how many there were. The age of a version counts
+     * from {@code createdAt} of the next one.
+     */
     int prune(String bundle, Retention retention, Instant now);
 
     /** Returns a storage that works inside the caller's transaction. */

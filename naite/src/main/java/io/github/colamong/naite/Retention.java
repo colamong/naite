@@ -17,7 +17,10 @@ public sealed interface Retention permits RetentionLimits {
         return new RetentionLimits(OptionalInt.of(count), Optional.empty());
     }
 
-    /** Keeps versions saved within {@code age}. */
+    /**
+     * Keeps every version that was the latest at some time within {@code age}. A version gets old from the moment the next
+     * one replaced it, so a save never removes the version that it replaces.
+     */
     static Retention maxAge(Duration age) {
         return new RetentionLimits(OptionalInt.empty(), Optional.ofNullable(age));
     }
@@ -25,7 +28,7 @@ public sealed interface Retention permits RetentionLimits {
     /** How many of the newest versions to keep, if that is limited. */
     OptionalInt count();
 
-    /** How long to keep versions, if that is limited. */
+    /** How long to keep versions after they were replaced, if that is limited. */
     Optional<Duration> age();
 
     /** Returns a copy that also removes all but the newest {@code count} versions. */
@@ -33,7 +36,7 @@ public sealed interface Retention permits RetentionLimits {
         return new RetentionLimits(OptionalInt.of(count), age());
     }
 
-    /** Returns a copy that also removes versions older than {@code age}, even if the count would keep them. */
+    /** Returns a copy that also removes versions replaced longer than {@code age} ago, even if the count would keep them. */
     default Retention andMaxAge(Duration age) {
         return new RetentionLimits(count(), maxAge(age).age());
     }

@@ -20,7 +20,8 @@ public interface WriteSession {
     Map<Integer, byte[]> contents(Collection<Integer> docIds);
 
     /**
-     * Writes the new version, then removes the versions that {@code retention} does not keep.
+     * Writes the new version, then removes the versions that {@code retention} does not keep, as
+     * {@link BundleStorage#prune} does.
      * This is the last call of a write, so a storage may make the changes visible right away.
      */
     void apply(HeadUpdate update, Optional<Retention> retention, Instant now);

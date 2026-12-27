@@ -157,12 +157,16 @@ public final class InMemoryStorage implements BundleStorage {
         }
 
         private int prune(Retention retention, Instant now) {
-            Instant oldestKept = Expiry.oldestKept(retention, now);
-            long lastTooMany =
-                    retention.count().isPresent() ? head().version() - retention.count().getAsInt() : 0;
-            NavigableMap<Long, HistoryRow> kept = new TreeMap<>(bundle.history());
-            kept.values()
-                    .removeIf(row -> row.version() <= lastTooMany || row.createdAt().isBefore(oldestKept));
+            Instant start = Expiry.start(retention, now);
+            long firstSavedSince = bundle.history().values().stream()
+                    .filter(row -> !row.createdAt().isBefore(start))
+                    .mapToLong(HistoryRow::version)
+                    .findFirst()
+                    .orElse(Expiry.firstSavedSince(start, head()));
+            long firstByCount =
+                    retention.count().isPresent() ? head().version() - retention.count().getAsInt() + 1 : 0;
+            NavigableMap<Long, HistoryRow> kept =
+                    new TreeMap<>(bundle.history().tailMap(Math.max(firstByCount, firstSavedSince - 1), true));
             int removed = bundle.history().size() - kept.size();
             bundle = new Bundle(head(), bundle.docs(), kept);
             return removed;

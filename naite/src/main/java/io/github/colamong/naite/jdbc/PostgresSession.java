@@ -96,13 +96,16 @@ final class PostgresSession implements WriteSession {
             INSERT INTO naite_history (bundle_id, version, created_at, state_hash, author, message, keyframe, payload)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)""";
 
-    /** Versions and times grow together, so everything to delete is older than the first version to keep. */
+    /**
+     * Versions and times grow together, so everything to delete is older than the first version to keep. By age, that is
+     * the version before the first one saved in time, because it was the latest until then.
+     */
     private static final String PRUNE = """
             DELETE FROM naite_history
              WHERE bundle_id = ?
                AND version < GREATEST(?, COALESCE((SELECT version FROM naite_history
                                                     WHERE bundle_id = ? AND created_at >= ?
-                                                    ORDER BY version LIMIT 1), ?))""";
+                                                    ORDER BY version LIMIT 1), ?) - 1)""";
 
     private final Connection connection;
     private final String bundle;
@@ -138,7 +141,7 @@ final class PostgresSession implements WriteSession {
             }
         }
         try (PreparedStatement statement = connection.prepareStatement(PRUNE)) {
-            session.addPrune(new Parameters(statement), session.head.version(), retention, now);
+            session.addPrune(new Parameters(statement), session.head, retention, now);
             return statement.executeUpdate();
         }
     }
@@ -319,7 +322,7 @@ final class PostgresSession implements WriteSession {
             parameters.add(row.payload());
 
             if (retention.isPresent()) {
-                addPrune(parameters, update.head().version(), retention.get(), now);
+                addPrune(parameters, update.head(), retention.get(), now);
             }
             statement.execute();
         }
@@ -352,11 +355,12 @@ final class PostgresSession implements WriteSession {
         parameters.add(commit.message().orElse(null));
     }
 
-    private void addPrune(Parameters parameters, long latest, Retention retention, Instant now) throws SQLException {
+    private void addPrune(Parameters parameters, Head latest, Retention retention, Instant now) throws SQLException {
+        Instant start = Expiry.start(retention, now);
         parameters.add(id);
-        parameters.add(retention.count().isPresent() ? latest - retention.count().getAsInt() + 1 : 0L);
+        parameters.add(retention.count().isPresent() ? latest.version() - retention.count().getAsInt() + 1 : 0L);
         parameters.add(id);
-        parameters.add(Expiry.oldestKept(retention, now));
-        parameters.add(latest);
+        parameters.add(start);
+        parameters.add(Expiry.firstSavedSince(start, latest));
     }
 }

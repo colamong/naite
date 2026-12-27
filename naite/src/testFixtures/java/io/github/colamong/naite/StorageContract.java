@@ -10,7 +10,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Optional;
+import java.util.Random;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
@@ -213,11 +216,12 @@ public abstract class StorageContract {
     void removesOldVersionsButNeverTheLatest() {
         Naite naite = withVersions(5); // saved 4, 3, 2, 1 and 0 minutes ago
 
-        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofMinutes(2)))).isEqualTo(2);
-        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L, 3L);
+        // Version 2 was replaced exactly 2 minutes ago.
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofMinutes(2)))).isEqualTo(1);
+        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L, 3L, 2L);
 
         clock.advance(Duration.ofDays(365));
-        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofMinutes(2)))).isEqualTo(2);
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofMinutes(2)))).isEqualTo(3);
         assertThat(numbers(naite, bundle)).containsExactly(5L);
         assertThat(naite.latest(bundle).orElseThrow().documents()).containsEntry("n", "5");
     }
@@ -225,8 +229,48 @@ public abstract class StorageContract {
     @Test
     void removesVersionsThatBreakEitherLimit() {
         Naite naite = withVersions(5);
-        assertThat(naite.prune(bundle, Retention.keepLast(4).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(3);
+        assertThat(naite.prune(bundle, Retention.keepLast(4).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(2);
+        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L, 3L);
+        assertThat(naite.prune(bundle, Retention.keepLast(2).andMaxAge(Duration.ofMinutes(1)))).isEqualTo(1);
         assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
+    }
+
+    @Test
+    void keepsTheVersionThatASaveReplacesHoweverOldItIs() {
+        Naite naite = newNaite().clock(clock).retention(Retention.maxAge(Duration.ofDays(90))).build();
+        saveVersions(naite, 0, 2);
+        clock.advance(Duration.ofDays(200));
+        saveVersions(naite, 2, 1);
+
+        assertThat(numbers(naite, bundle)).containsExactly(3L, 2L);
+        assertThat(naite.restore(bundle, 2, 3)).isEqualTo(4);
+
+        clock.advance(Duration.ofDays(91));
+        saveVersions(naite, 4, 1);
+        assertThat(numbers(naite, bundle)).containsExactly(5L, 4L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
+    void keepsEveryVersionThatWasTheLatestWithinTheAge(long seed) {
+        Random random = new Random(seed);
+        Naite naite = naite();
+        NavigableMap<Long, Instant> savedAt = new TreeMap<>();
+        for (int i = 0; i < 40; i++) {
+            clock.advance(Duration.ofMinutes(random.nextInt(5)));
+            long latest = naite.save(bundle, i, Map.of("n", String.valueOf(i)));
+            savedAt.put(latest, clock.instant());
+            clock.advance(Duration.ofMinutes(random.nextInt(5)));
+            int count = 1 + random.nextInt(20);
+            Duration age = Duration.ofMinutes(1 + random.nextInt(40));
+
+            naite.prune(bundle, Retention.keepLast(count).andMaxAge(age));
+
+            Instant start = clock.instant().minus(age);
+            savedAt.keySet().removeIf(version -> version <= latest - count
+                    || version < latest && savedAt.get(version + 1).isBefore(start));
+            assertThat(numbers(naite, bundle)).containsExactlyElementsOf(savedAt.descendingKeySet());
+        }
     }
 
     @Test
@@ -288,7 +332,8 @@ public abstract class StorageContract {
 
         assertThat(numbers(naite, bundle)).containsExactly(6L, 5L, 4L, 3L, 2L, 1L);
         assertThat(naite.read(bundle, 1).createdAt()).isEqualTo(firstImported);
-        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isEqualTo(5);
+        // Version 5 was the latest until a moment ago.
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isEqualTo(4);
     }
 
     @Test
