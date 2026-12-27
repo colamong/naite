@@ -19,11 +19,6 @@
 Java 21과 PostgreSQL 16 이상이 필요합니다. Spring Boot 4.1이나 4.2에서는 이렇게 넣습니다.
 
 ```kotlin
-repositories {
-    mavenCentral()
-    maven("https://colamong.github.io/naite/maven") // naite는 아직 Maven Central에 없습니다
-}
-
 dependencies {
     implementation("io.github.colamong:naite-spring-boot-starter:0.2.0")
     runtimeOnly("org.postgresql:postgresql")
@@ -34,13 +29,6 @@ dependencies {
 <summary>Maven</summary>
 
 ```xml
-<repositories>
-  <repository>
-    <id>naite</id>
-    <url>https://colamong.github.io/naite/maven</url>
-  </repository>
-</repositories>
-
 <dependency>
   <groupId>io.github.colamong</groupId>
   <artifactId>naite-spring-boot-starter</artifactId>
@@ -195,7 +183,7 @@ JaVers와 Envers 중 작은 쪽의 3%~47%이고 중앙값은 12%입니다.
 **아직 확인하지 못한 것.** naite를 처음 보는 개발자 세 명이 이 문서만 보고 따라 하는 과정을 지켜보려 했지만 하지 못했습니다. 대신
 naite를 처음 보는 AI 에이전트 셋에게 이 문서를 주고 작은 애플리케이션을 만들게 했습니다. 셋 다 성공했지만, 몇 가지는 추측하거나
 jar에서 찾아야 했습니다. 그 내용은 위에 설명을 넣었습니다.
-naite를 쓰겠느냐는 물음에는 하나가 쓰겠다고, 둘이 아직은 아니라고 답했습니다. 0.x이고 Maven Central에 없다는 점이 주된
+naite를 쓰겠느냐는 물음에는 하나가 쓰겠다고, 둘이 아직은 아니라고 답했습니다. 0.x이고 그때는 Maven Central에 없다는 점이 주된
 이유였습니다. 이 결과로 사람도 그럴 것이라고 말할 수는 없습니다. 막히는 곳이 있으면
 [이슈](https://github.com/colamong/naite/issues)로 알려 주세요.
 

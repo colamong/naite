@@ -16,7 +16,7 @@ The tables and the format are the same as in 0.1.0.
 
 ## 0.1.0 (2026-12-26)
 
-First release.
+First release. It is not on Maven Central, only in the repository `https://colamong.github.io/naite/maven`.
 
 - Save a bundle of text documents as a whole or as changes, with an optimistic version check.
 - Read, list, compare and restore versions. Comparison works line by line and exports unified diffs.

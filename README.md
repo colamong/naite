@@ -19,11 +19,6 @@ Run it with `scripts/pg-start.sh && ./gradlew :example:run`.
 naite needs Java 21 and PostgreSQL 16 or later. With Spring Boot 4.1 or 4.2:
 
 ```kotlin
-repositories {
-    mavenCentral()
-    maven("https://colamong.github.io/naite/maven") // naite is not on Maven Central yet
-}
-
 dependencies {
     implementation("io.github.colamong:naite-spring-boot-starter:0.2.0")
     runtimeOnly("org.postgresql:postgresql")
@@ -34,13 +29,6 @@ dependencies {
 <summary>Maven</summary>
 
 ```xml
-<repositories>
-  <repository>
-    <id>naite</id>
-    <url>https://colamong.github.io/naite/maven</url>
-  </repository>
-</repositories>
-
 <dependency>
   <groupId>io.github.colamong</groupId>
   <artifactId>naite-spring-boot-starter</artifactId>
@@ -200,8 +188,9 @@ Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of
 What we did not check: we planned to watch three developers who had never seen naite follow this page. That has not
 happened. Instead, three AI agents that had never seen naite started from this page and built small applications. All
 three succeeded, but they had to guess or look into the jar for some things, which are now explained above. Asked whether
-they would use naite, one said yes and two said not yet, mostly because it is 0.x and not on Maven Central. That says
-little about people, so if something here stopped you, [an issue](https://github.com/colamong/naite/issues) helps.
+they would use naite, one said yes and two said not yet, mostly because it is 0.x and was not on Maven Central then.
+That says little about people, so if something here stopped you, [an issue](https://github.com/colamong/naite/issues)
+helps.
 
 ## Limits
 
