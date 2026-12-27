@@ -332,6 +332,18 @@ public abstract class StorageContract {
     }
 
     @Test
+    void measuresTheAgeFromNowAndNotFromTheLatestVersion() {
+        Naite naite = withVersions(1);
+        clock.advance(Duration.ofSeconds(1));
+        naite.save(bundle, 1, Map.of());
+        clock.advance(Duration.ofSeconds(9));
+        naite.save(bundle, 2, Map.of());
+        clock.advance(Duration.ofSeconds(-8));
+
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofSeconds(2)))).isZero();
+    }
+
+    @Test
     void countLimitStillWorksAfterAClockThatRanAhead() {
         Naite naite = withVersions(1);
         clock.advance(Duration.ofDays(365));

@@ -107,6 +107,9 @@ final class PostgresSession implements WriteSession {
                                                     WHERE bundle_id = ? AND created_at >= ?
                                                     ORDER BY version LIMIT 1), ?) - 1)""";
 
+    /** PostgreSQL knows no time before 4713 BC. */
+    private static final Instant EARLIEST = Instant.parse("-4711-01-01T00:00:00Z");
+
     private final Connection connection;
     private final String bundle;
     private final boolean commits;
@@ -360,7 +363,7 @@ final class PostgresSession implements WriteSession {
         parameters.add(id);
         parameters.add(retention.count().isPresent() ? latest.version() - retention.count().getAsInt() + 1 : 0L);
         parameters.add(id);
-        parameters.add(start);
+        parameters.add(start.isBefore(EARLIEST) ? EARLIEST : start);
         parameters.add(Expiry.firstSavedSince(start, latest));
     }
 }

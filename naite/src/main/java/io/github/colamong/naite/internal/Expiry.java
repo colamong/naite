@@ -14,22 +14,18 @@ import java.time.temporal.ChronoUnit;
  */
 public final class Expiry {
 
-    /** Older than any version. PostgreSQL stores nothing before 4713 BC. */
-    private static final Instant BEFORE_ALL_VERSIONS = Instant.parse("-4711-01-01T00:00:00Z");
-
     private Expiry() {}
 
     /** Versions replaced before this moment are too old. It is in microseconds, like the times of the versions. */
     public static Instant start(Retention retention, Instant now) {
         if (retention.age().isEmpty()) {
-            return BEFORE_ALL_VERSIONS;
+            return Instant.MIN;
         }
         try {
-            Instant oldest = now.truncatedTo(ChronoUnit.MICROS)
+            return now.truncatedTo(ChronoUnit.MICROS)
                     .minus(retention.age().get().truncatedTo(ChronoUnit.MICROS));
-            return oldest.isBefore(BEFORE_ALL_VERSIONS) ? BEFORE_ALL_VERSIONS : oldest;
         } catch (DateTimeException | ArithmeticException e) {
-            return BEFORE_ALL_VERSIONS; // The age reaches back before Instant.MIN.
+            return Instant.MIN; // The age reaches back before Instant.MIN.
         }
     }
 
