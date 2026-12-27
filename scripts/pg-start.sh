@@ -2,6 +2,7 @@
 # 시험·벤치마크용 PostgreSQL을 build/pg에 만들고 127.0.0.1:55432에서 띄운다.
 set -euo pipefail
 export LC_ALL=en_US.UTF-8 # macOS에서 없으면 postmaster가 뜨지 않는다
+unset MallocSpaceEfficient MallocNanoZone # 일부 macOS 앱이 물려주며, 메모리 할당을 느리게 해 측정을 망친다
 root="$(cd "$(dirname "$0")/.." && pwd)"
 bin="${NAITE_PG_BIN:-$(brew --prefix)/opt/postgresql@19/bin}"
 data="$root/build/pg"

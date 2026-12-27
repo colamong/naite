@@ -32,7 +32,11 @@ application {
     applicationDefaultJvmArgs = listOf("-Xms8g", "-Xmx8g")
 }
 
-tasks.run.configure { workingDir = rootDir }
+tasks.run.configure {
+    workingDir = rootDir
+    // Some macOS apps pass these on. They slow down native memory, and with it only the contenders that use zstd.
+    environment.keys.removeAll { it.startsWith("Malloc") }
+}
 
 tasks.test {
     useJUnitPlatform()
