@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.BiConsumer;
 import javax.sql.DataSource;
 
 /**
@@ -197,8 +198,8 @@ public final class Naite {
     public BundleDiff diff(Map<String, String> before, Map<String, String> after) {
         Map<String, String> oldTexts = new HashMap<>();
         Map<String, String> newTexts = new HashMap<>();
-        Map<String, byte[]> old = encode(before, oldTexts);
-        Map<String, byte[]> written = encode(after, newTexts);
+        Map<String, byte[]> old = encode(before, oldTexts::put);
+        Map<String, byte[]> written = encode(after, newTexts::put);
         long oldBytes = bytes(old);
         long newBytes = bytes(written);
         written.entrySet().removeIf(document -> Arrays.equals(document.getValue(), old.get(document.getKey())));
@@ -286,16 +287,15 @@ public final class Naite {
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {
-        return encode(documents, new HashMap<>());
+        return encode(documents, (key, text) -> {});
     }
 
     /**
      * Reads the map of a caller once, because it may change meanwhile, and only up to the first document that does not fit.
      *
-     * @param texts receives the texts that were encoded. Its keys differ as those of saved documents do, whatever the map
-     *     of the caller takes for equal
+     * @param texts receives each key and text that was encoded
      */
-    private static Map<String, byte[]> encode(Map<String, String> documents, Map<String, String> texts) {
+    private static Map<String, byte[]> encode(Map<String, String> documents, BiConsumer<String, String> texts) {
         if (documents == null) {
             throw new IllegalArgumentException("documents must not be null");
         }
@@ -309,7 +309,7 @@ public final class Naite {
             byte[] replaced = encoded.put(key, textBytes);
             bytes += textBytes.length - (replaced == null ? 0 : replaced.length);
             Limits.bundleSize(bytes);
-            texts.put(key, text);
+            texts.accept(key, text);
         }
         return encoded;
     }

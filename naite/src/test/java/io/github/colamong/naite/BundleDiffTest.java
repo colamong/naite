@@ -177,7 +177,7 @@ class BundleDiffTest {
 
                     @Override
                     public int size() {
-                        return Integer.MAX_VALUE;
+                        return 1; // A copy made from it would not allocate for more.
                     }
                 };
             }
