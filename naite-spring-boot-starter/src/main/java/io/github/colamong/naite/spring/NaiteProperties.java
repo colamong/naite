@@ -1,8 +1,10 @@
 package io.github.colamong.naite.spring;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.convert.DurationUnit;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -27,9 +29,9 @@ public record NaiteProperties(
      * Which versions to keep. After each save, versions that break any of the limits are removed.
      *
      * @param keepLast how many of the newest versions to keep
-     * @param maxAge how long to keep versions
+     * @param maxAge how long to keep versions after a newer one replaced them; a number without a unit counts days
      */
-    public record Retention(Integer keepLast, Duration maxAge) {}
+    public record Retention(Integer keepLast, @DurationUnit(ChronoUnit.DAYS) Duration maxAge) {}
 
     /**
      * How long documents may be in UTF-8. Lower the limits if people you do not trust send you documents. The defaults

@@ -12,6 +12,7 @@ import io.github.colamong.naite.TestDatabase;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -101,6 +102,28 @@ class NaiteAutoConfigurationTest {
         });
         runner.withPropertyValues("naite.retention.keep-last=0")
                 .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void prunesByAgeAsConfigured() {
+        runner.withPropertyValues("naite.retention.max-age=1ms").run(context -> {
+            Naite naite = context.getBean(Naite.class);
+            naite.save(bundle, 0, Map.of("a", "1"));
+            naite.save(bundle, 1, Map.of("a", "2"));
+            Thread.sleep(10);
+            naite.save(bundle, 2, Map.of("a", "3"));
+            assertThat(naite.versions(bundle)).extracting("version").containsExactly(3L, 2L);
+        });
+    }
+
+    @Test
+    void countsAnAgeWithoutAUnitInDays() {
+        runner.withPropertyValues("naite.retention.max-age=90")
+                .run(context -> assertThat(context.getBean(NaiteProperties.class).retention().maxAge())
+                        .isEqualTo(Duration.ofDays(90)));
+        runner.withPropertyValues("naite.retention.max-age=12h")
+                .run(context -> assertThat(context.getBean(NaiteProperties.class).retention().maxAge())
+                        .isEqualTo(Duration.ofHours(12)));
     }
 
     @Test
