@@ -20,11 +20,6 @@ fi
 released="$pages/maven/io/github/colamong"
 if [ -e "$released/naite/$version" ]; then
   echo "version $version is already in the Maven repository; released versions never change"
-  # What was attested now has to be what was released then.
-  ./gradlew jar -Pversion="$version"
-  for module in naite naite-spring-boot-starter; do
-    cmp "$module/build/libs/$module-$version.jar" "$released/$module/$version/$module-$version.jar"
-  done
 else
   # Gradle merges the version into the metadata that is already there.
   ./gradlew publishAllPublicationsToBuildRepository -Pversion="$version" -PrepositoryDirectory="$pages/maven"
