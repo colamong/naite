@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /** The full state of a bundle at one version. The documents cannot be modified. */
@@ -16,6 +17,9 @@ public record Snapshot(
         Map<String, String> documents) {
 
     public Snapshot {
+        Objects.requireNonNull(createdAt);
+        Objects.requireNonNull(author);
+        Objects.requireNonNull(message);
         documents = Collections.unmodifiableMap(new LinkedHashMap<>(documents));
     }
 

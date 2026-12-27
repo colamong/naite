@@ -8,15 +8,18 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import io.github.colamong.naite.DocumentChange.Added;
 import io.github.colamong.naite.DocumentChange.Modified;
 import io.github.colamong.naite.DocumentChange.Removed;
+import java.time.Instant;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.SortedMap;
@@ -79,9 +82,18 @@ class BundleDiffTest {
     void refusesNullWhereItIsMade() {
         SortedMap<String, DocumentChange> withNull = new TreeMap<>();
         withNull.put("a", null);
+        SortedMap<String, DocumentChange> withNullKey = new TreeMap<>(Comparator.nullsFirst(Comparator.naturalOrder()));
+        withNullKey.put(null, new Added(""));
+        Instant now = Instant.EPOCH;
+        Optional<String> none = Optional.empty();
         List<ThrowingCallable> calls = List.of(
                 () -> new BundleDiff(null),
                 () -> new BundleDiff(withNull),
+                () -> new BundleDiff(withNullKey),
+                () -> new Snapshot(1, null, none, none, Map.of()),
+                () -> new Snapshot(1, now, null, none, Map.of()),
+                () -> new Snapshot(1, now, none, null, Map.of()),
+                () -> new Snapshot(1, now, none, none, null),
                 () -> new Added(null),
                 () -> new Removed(null),
                 () -> new Modified(null, ""),

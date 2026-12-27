@@ -15,7 +15,10 @@ import java.util.TreeMap;
 public record BundleDiff(SortedMap<String, DocumentChange> changes) {
 
     public BundleDiff {
-        changes.values().forEach(Objects::requireNonNull);
+        changes.forEach((key, change) -> {
+            Objects.requireNonNull(key);
+            Objects.requireNonNull(change);
+        });
         changes = Collections.unmodifiableSortedMap(new TreeMap<>(changes));
     }
 
