@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
 class BundleDiffTest {
@@ -81,5 +82,27 @@ class BundleDiffTest {
         assertThatIllegalArgumentException().isThrownBy(() -> BundleDiff.between(Map.of("a", "1"), nullText));
         assertThatIllegalArgumentException().isThrownBy(() -> BundleDiff.between(nullKey, nothing));
         assertThatIllegalArgumentException().isThrownBy(() -> BundleDiff.between(nothing, nullKey));
+    }
+
+    @Test
+    void tellsKeysApartEvenIfTheMapsDoNot() {
+        Map<String, String> before = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        before.put("A", "same");
+        Map<String, String> after = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        after.put("a", "same");
+
+        assertThat(BundleDiff.between(before, after).changes())
+                .containsExactly(Map.entry("A", new Removed("same")), Map.entry("a", new Added("same")));
+        assertThat(BundleDiff.between(Map.of("A", "same"), after))
+                .isEqualTo(BundleDiff.between(before, Map.of("a", "same")));
+    }
+
+    @Test
+    void refusesKeysThatCannotBeSaved() {
+        for (String key : new String[] {"", "a\0", "\uD800", "k".repeat(1025)}) {
+            Map<String, String> documents = Map.of("?", "a", key, "b");
+            assertThatIllegalArgumentException().isThrownBy(() -> BundleDiff.between(Map.of(), documents));
+            assertThatIllegalArgumentException().isThrownBy(() -> BundleDiff.between(documents, Map.of()));
+        }
     }
 }

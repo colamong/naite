@@ -1,6 +1,7 @@
 package io.github.colamong.naite.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.github.difflib.algorithm.myers.MyersDiffWithLinearSpace;
 import io.github.colamong.naite.internal.LineMatcher.Unmatched;
@@ -85,6 +86,35 @@ class LineMatcherTest {
         }
 
         assertPairsUp(before, after, LineMatcher.compare(before, after));
+    }
+
+    /** Only the walk from the end gets through the long run of equal lines, and it must not do so again and again. */
+    @Test
+    @Timeout(5)
+    void doesNotWalkTheSameLinesAgainAndAgain() {
+        int run = 300_000;
+        int[] before = concat(runs(run, 0), runs(1, 3), runs(run, 1), runs(1, 0));
+        int[] after = concat(runs(run, 3), runs(1, 0), runs(run, 1), runs(1, 3));
+
+        assertPairsUp(before, after, LineMatcher.compare(before, after));
+        assertPairsUp(reversed(before), reversed(after), LineMatcher.compare(reversed(before), reversed(after)));
+    }
+
+    private static int[] runs(int length, int line) {
+        return IntStream.generate(() -> line).limit(length).toArray();
+    }
+
+    private static int[] concat(int[]... parts) {
+        return Arrays.stream(parts).flatMapToInt(Arrays::stream).toArray();
+    }
+
+    private static int[] reversed(int[] lines) {
+        return IntStream.range(0, lines.length).map(i -> lines[lines.length - 1 - i]).toArray();
+    }
+
+    @Test
+    void refusesToSearchWithoutSteps() {
+        assertThatIllegalArgumentException().isThrownBy(() -> LineMatcher.compare(new int[] {0}, new int[] {1}, 0));
     }
 
     @Test

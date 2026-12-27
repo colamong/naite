@@ -39,6 +39,9 @@ final class LineMatcher {
     private final int middle;
 
     private LineMatcher(int[] before, int[] after, int maxSteps) {
+        if (maxSteps < 1) {
+            throw new IllegalArgumentException("the search must take a step to get anywhere");
+        }
         this.before = before;
         this.after = after;
         this.maxSteps = maxSteps;
@@ -85,7 +88,7 @@ final class LineMatcher {
                 divideAtUniqueLines(region, regions);
                 continue;
             }
-            Point split = meeting.orElseGet(this::farthest);
+            Point split = meeting.orElseGet(() -> farthest(region));
             int x = region.x + split.x;
             int y = region.y + split.y;
             regions.push(new Region(x, region.endX, y, region.endY, region.divided));
@@ -177,11 +180,22 @@ final class LineMatcher {
         return reached != UNREACHABLE && reached + x >= width;
     }
 
-    /** The point that the walk of {@link #meeting} from the start has come to with the most lines behind it. */
-    private Point farthest() {
+    /**
+     * The point where a walk of {@link #meeting} has the most lines behind it. It has to be the better one of both walks:
+     * the lines that the other one has passed are read again, and there must not be more of them than are done now.
+     */
+    private Point farthest(Region region) {
+        Point fromStart = farthest(forward);
+        Point fromEnd = farthest(backward);
+        return fromStart.x + fromStart.y >= fromEnd.x + fromEnd.y
+                ? fromStart
+                : new Point(region.endX - region.x - fromEnd.x, region.endY - region.y - fromEnd.y);
+    }
+
+    private Point farthest(int[] reached) {
         Point best = new Point(0, 0);
         for (int diagonal = -maxSteps; diagonal <= maxSteps; diagonal++) {
-            int x = forward[middle + diagonal];
+            int x = reached[middle + diagonal];
             if (x != UNREACHABLE && 2 * x - diagonal > best.x + best.y) {
                 best = new Point(x, x - diagonal);
             }
