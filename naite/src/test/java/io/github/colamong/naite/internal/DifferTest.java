@@ -7,6 +7,7 @@ import io.github.colamong.naite.DocumentChange.Added;
 import io.github.colamong.naite.DocumentChange.Modified;
 import io.github.colamong.naite.DocumentChange.Removed;
 import io.github.colamong.naite.LineChange;
+import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.LineChange.Type;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 class DifferTest {
+
+    private static final Naite NAITE = Naite.inMemory().build();
 
     private static List<LineChange> lines(String before, String after) {
         return new Modified(before, after).lines();
@@ -122,7 +125,7 @@ class DifferTest {
 
     @Test
     void sortsDocumentsByTheirUtf8Bytes() {
-        BundleDiff diff = BundleDiff.between(
+        BundleDiff diff = NAITE.diff(
                 Map.of("same", "s", "removed", "r", "\uFF5Emodified", "1"),
                 Map.of("same", "s", "😀added", "a", "\uFF5Emodified", "2"));
 
@@ -131,8 +134,8 @@ class DifferTest {
                         Map.entry("removed", new Removed("r")),
                         Map.entry("\uFF5Emodified", new Modified("1", "2")),
                         Map.entry("😀added", new Added("a")));
-        assertThat(BundleDiff.between(Map.of("a", "1"), Map.of("a", "1")).changes()).isEmpty();
-        assertThat(BundleDiff.between(Map.of("a", "1"), Map.of("a", "1")).toUnifiedDiff()).isEmpty();
+        assertThat(NAITE.diff(Map.of("a", "1"), Map.of("a", "1")).changes()).isEmpty();
+        assertThat(NAITE.diff(Map.of("a", "1"), Map.of("a", "1")).toUnifiedDiff()).isEmpty();
     }
 
     @Test
@@ -141,7 +144,7 @@ class DifferTest {
         String after = before.replace("5\n6", "five\n6").replace("20\n", "20");
         Map<String, String> ten = Map.of("a.md", "1\n2\n3\n4\n5\n6\n7\n8\n9\n10");
         Map<String, String> edited = Map.of("a.md", "1\n2\n3\n4\nfive\n6\n7\n8\n9\n10");
-        assertThat(BundleDiff.between(ten, edited).toUnifiedDiff())
+        assertThat(NAITE.diff(ten, edited).toUnifiedDiff())
                 .isEqualTo("""
                         diff --git a/a.md b/a.md
                         --- a/a.md
@@ -156,7 +159,7 @@ class DifferTest {
                          7
                          8
                         """);
-        assertThat(BundleDiff.between(Map.of("a", before), Map.of("a", after)).toUnifiedDiff())
+        assertThat(NAITE.diff(Map.of("a", before), Map.of("a", after)).toUnifiedDiff())
                 .contains("@@ -2,7 +2,7 @@\n", "@@ -17,4 +17,4 @@\n")
                 .endsWith("-20\n+20\n\\ No newline at end of file\n");
     }
@@ -194,7 +197,7 @@ class DifferTest {
             Files.writeString(file, document.getValue());
         }
         Path patch = Files.createTempFile("naite", ".patch");
-        Files.writeString(patch, BundleDiff.between(before, after).toUnifiedDiff());
+        Files.writeString(patch, NAITE.diff(before, after).toUnifiedDiff());
 
         Process git = new ProcessBuilder("git", "apply", "--whitespace=nowarn", patch.toString())
                 .directory(directory.toFile())
@@ -219,7 +222,7 @@ class DifferTest {
 
     @Test
     void writesNamesTheWayGitDoes() {
-        assertThat(BundleDiff.between(Map.of("e mpty", ""), Map.of("e mpty", "text", "c\u0001d\n", "x\n"))
+        assertThat(NAITE.diff(Map.of("e mpty", ""), Map.of("e mpty", "text", "c\u0001d\n", "x\n"))
                         .toUnifiedDiff())
                 .isEqualTo("""
                         diff --git "a/c\\001d\\n" "b/c\\001d\\n"

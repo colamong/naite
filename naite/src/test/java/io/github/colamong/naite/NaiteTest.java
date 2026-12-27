@@ -1,8 +1,10 @@
 package io.github.colamong.naite;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import io.github.colamong.naite.internal.Edit;
+import io.github.colamong.naite.internal.SizeLimits;
 import io.github.colamong.naite.internal.VersionWriter;
 import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.BundleStorage;
@@ -41,13 +43,49 @@ class NaiteTest {
         String key = "k".repeat(2000); // Saving refuses it, but a storage of your own may hold it.
         Edit edit = Edit.replace(Map.of(key, new byte[] {'1'}));
         storage.write("b", 0, edit.hint(), session ->
-                VersionWriter.save(session, edit, Commit.none(), Optional.empty(), Instant.EPOCH));
+                VersionWriter.save(session, edit, SizeLimits.HIGHEST, Commit.none(), Optional.empty(), Instant.EPOCH));
         Naite naite = Naite.using(storage).build();
         naite.save("b", 1, Map.of());
 
         assertThat(naite.read("b", 1).documents()).containsOnlyKeys(key);
         assertThat(naite.diff("b", 1, 2).changes()).containsExactly(Map.entry(key, new DocumentChange.Removed("1")));
         assertThat(naite.diff("b", 2, 1).changes()).containsExactly(Map.entry(key, new DocumentChange.Added("1")));
+    }
+
+    @Test
+    void keepsWhatWasSavedBeforeTheLimitsWereLowered() {
+        InMemoryStorage storage = new InMemoryStorage();
+        String large = "x".repeat(100);
+        Naite.using(storage).build().save("b", 0, Map.of("large", large, "small", "1"));
+        Naite naite = Naite.using(storage).maxDocumentBytes(10).maxBundleBytes(20).build();
+
+        assertThat(naite.latest("b").orElseThrow().documents()).containsEntry("large", large);
+        Map<String, String> edited = Map.of("large", large, "small", "2");
+        assertThat(naite.diff(naite.read("b", 1).documents(), edited).changes()).containsOnlyKeys("small");
+        assertThat(naite.save("b", 1, edited)).isEqualTo(2);
+        assertThat(naite.save("b", 2, Changes.builder().put("small", "").build())).isEqualTo(3);
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save("b", 3, Changes.builder().put("small", "12").build()));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.save("b", 3, Map.of("large", "x".repeat(99))));
+        assertThat(naite.save("b", 3, Map.of())).isEqualTo(4);
+        assertThat(naite.restore("b", 1, 4)).isEqualTo(5);
+        assertThat(naite.repair("b", 5, Map.of("large", large), Commit.none())).isEqualTo(6);
+    }
+
+    @Test
+    void appliesTheLimitsInsideTheTransactionOfTheCaller() {
+        Naite naite = Naite.inMemory().maxDocumentBytes(1).build();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.on(null).save("b", 0, Map.of("a", "12")));
+    }
+
+    @Test
+    void acceptsOnlyLimitsThatTheFormatCanHold() {
+        Naite.Builder builder = Naite.inMemory().maxDocumentBytes(16 * 1024 * 1024).maxBundleBytes(64L * 1024 * 1024);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.maxDocumentBytes(0));
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.maxDocumentBytes(16 * 1024 * 1024 + 1));
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.maxBundleBytes(0));
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.maxBundleBytes(64L * 1024 * 1024 + 1));
     }
 
     private BundleStorage countingLoads(BundleStorage storage) {

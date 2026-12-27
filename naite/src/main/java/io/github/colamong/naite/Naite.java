@@ -4,6 +4,7 @@ import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Edit;
 import io.github.colamong.naite.internal.HeadRepair;
 import io.github.colamong.naite.internal.Limits;
+import io.github.colamong.naite.internal.SizeLimits;
 import io.github.colamong.naite.internal.VersionRestorer;
 import io.github.colamong.naite.internal.VersionWriter;
 import io.github.colamong.naite.jdbc.PostgresSchema;
@@ -13,6 +14,7 @@ import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.StoredVersion;
 import java.sql.Connection;
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,11 +34,13 @@ public final class Naite {
     private final BundleStorage storage;
     private final Clock clock;
     private final Optional<Retention> retention;
+    private final SizeLimits limits;
 
-    private Naite(BundleStorage storage, Clock clock, Optional<Retention> retention) {
+    private Naite(BundleStorage storage, Clock clock, Optional<Retention> retention, SizeLimits limits) {
         this.storage = storage;
         this.clock = clock;
         this.retention = retention;
+        this.limits = limits;
     }
 
     /**
@@ -74,10 +78,11 @@ public final class Naite {
      * @param expectedVersion the version this state is based on, or 0 to create the bundle
      * @return the new version
      * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     * @throws IllegalArgumentException if a new or changed document or the bundle is longer than this instance allows
      * @throws CorruptedVersionException if this has to read damaged parts of the latest version; see {@link #repair}
      */
     public long save(String bundle, long expectedVersion, Map<String, String> state, Commit commit) {
-        return write(bundle, expectedVersion, replacement(state), commit);
+        return write(bundle, expectedVersion, Edit.replace(encode(state)), limits, commit);
     }
 
     /** Same as {@link #save(String, long, Changes, Commit)} without an author or a message. */
@@ -91,12 +96,14 @@ public final class Naite {
      * @param expectedVersion the version these changes are based on, or 0 to create the bundle
      * @return the new version
      * @throws VersionConflictException if the bundle is at another version; nothing is saved
+     * @throws IllegalArgumentException if a changed document or the bundle is longer than this instance allows
      */
     public long save(String bundle, long expectedVersion, Changes changes, Commit commit) {
         if (changes == null) {
             throw new IllegalArgumentException("changes must not be null");
         }
-        return write(bundle, expectedVersion, Edit.change(encode(changes.puts()), changes.removals()), commit);
+        Edit edit = Edit.change(encode(changes.puts()), changes.removals());
+        return write(bundle, expectedVersion, edit, limits, commit);
     }
 
     /**
@@ -107,6 +114,7 @@ public final class Naite {
      * <p>The damaged version moves to the history as it is, and retention applies as after any save. Reading it, or an
      * older version that depends on it, still throws {@link CorruptedVersionException}. It is not checked whether the
      * latest version really is damaged. Each call stores a full copy of that version, so do not use it for ordinary saves.
+     * The limits of the {@link Builder} do not apply, so that a state that was saved under higher ones can be put back.
      *
      * @param expectedVersion the latest version of the bundle, which {@link #versions(String)} still lists
      * @return the new version
@@ -118,7 +126,7 @@ public final class Naite {
         if (expectedVersion < 1) {
             throw new IllegalArgumentException("a bundle without versions cannot be repaired");
         }
-        Edit edit = replacement(state);
+        Edit edit = Edit.replace(encode(state));
         return storage.write(bundle, expectedVersion, edit.hint(), session ->
                 HeadRepair.save(session, edit, commit, retention, clock.instant()));
     }
@@ -178,8 +186,30 @@ public final class Naite {
     }
 
     /**
-     * Compares two versions. To compare a version with documents that are not saved, use
-     * {@link BundleDiff#between(Map, Map)}.
+     * Compares documents that need not be saved, for example those of a {@link Snapshot} with a draft. It neither reads
+     * nor saves anything.
+     *
+     * @throws IllegalArgumentException if saving {@code after} would refuse it, for example because a document that
+     *     differs from {@code before} is longer than this instance allows
+     */
+    public BundleDiff diff(Map<String, String> before, Map<String, String> after) {
+        Map<String, byte[]> old = encode(before);
+        Map<String, byte[]> written = encode(after);
+        long oldBytes = bytes(old);
+        long newBytes = bytes(written);
+        Limits.bundleSize(oldBytes);
+        written.entrySet().removeIf(document -> Arrays.equals(document.getValue(), old.get(document.getKey())));
+        limits.check(written, oldBytes, newBytes);
+        // The copies tell keys apart as saving does, whatever the maps of the caller take for equal.
+        return new BundleDiff(Differ.diff(new HashMap<>(before), new HashMap<>(after)));
+    }
+
+    private static long bytes(Map<String, byte[]> documents) {
+        return documents.values().stream().mapToLong(text -> text.length).sum();
+    }
+
+    /**
+     * Compares two versions.
      *
      * @throws VersionNotFoundException if one of them does not exist or was removed by retention
      */
@@ -204,7 +234,8 @@ public final class Naite {
     }
 
     /**
-     * Saves the content of an old version as a new version. Nothing is undone, so a restore can be undone too.
+     * Saves the content of an old version as a new version. Nothing is undone, so a restore can be undone too. The limits
+     * of the {@link Builder} do not apply, because the content has been saved before.
      *
      * @param expectedVersion the version the caller believes to be the latest
      * @return the new version
@@ -212,7 +243,8 @@ public final class Naite {
      * @throws VersionNotFoundException if the old version does not exist or was removed by retention
      */
     public long restore(String bundle, long version, long expectedVersion, Commit commit) {
-        return save(bundle, expectedVersion, read(bundle, version).documents(), commit);
+        Edit edit = Edit.replace(encode(read(bundle, version).documents()));
+        return write(bundle, expectedVersion, edit, SizeLimits.HIGHEST, commit);
     }
 
     /** Removes the versions that {@code retention} does not keep and returns how many there were. */
@@ -238,27 +270,23 @@ public final class Naite {
      * @throws UnsupportedOperationException if a storage of your own does not support it
      */
     public Naite on(Connection connection) {
-        return new Naite(storage.on(connection), clock, retention);
+        return new Naite(storage.on(connection), clock, retention, limits);
     }
 
-    private long write(String bundle, long expectedVersion, Edit edit, Commit commit) {
+    private long write(String bundle, long expectedVersion, Edit edit, SizeLimits limits, Commit commit) {
         Limits.bundleName(bundle);
         Limits.commit(commit);
         if (expectedVersion < 0) {
             throw new IllegalArgumentException("expected version must not be negative");
         }
         return storage.write(bundle, expectedVersion, edit.hint(), session ->
-                VersionWriter.save(session, edit, commit, retention, clock.instant()));
-    }
-
-    private static Edit replacement(Map<String, String> state) {
-        if (state == null) {
-            throw new IllegalArgumentException("state must not be null");
-        }
-        return Edit.replace(encode(state));
+                VersionWriter.save(session, edit, limits, commit, retention, clock.instant()));
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {
+        if (documents == null) {
+            throw new IllegalArgumentException("documents must not be null");
+        }
         Map<String, byte[]> encoded = new LinkedHashMap<>();
         documents.forEach((key, text) -> {
             Limits.documentKey(key);
@@ -272,6 +300,7 @@ public final class Naite {
         private final BundleStorage storage;
         private Clock clock = Clock.systemUTC();
         private Optional<Retention> retention = Optional.empty();
+        private SizeLimits limits = SizeLimits.HIGHEST;
 
         private Builder(BundleStorage storage) {
             if (storage == null) {
@@ -298,8 +327,27 @@ public final class Naite {
             return this;
         }
 
+        /**
+         * Refuses to save or compare a new or changed document that is longer than this in UTF-8. The default of 16 MiB is
+         * also the highest value. Lower it if people you do not trust send you documents. Documents that are stored
+         * already can still be read and restored.
+         */
+        public Builder maxDocumentBytes(int bytes) {
+            this.limits = new SizeLimits(bytes, limits.bundleBytes());
+            return this;
+        }
+
+        /**
+         * Refuses to save or compare a bundle whose documents together are longer than this in UTF-8. The default of
+         * 64 MiB is also the highest value. A bundle that is longer already may still get shorter.
+         */
+        public Builder maxBundleBytes(long bytes) {
+            this.limits = new SizeLimits(limits.documentBytes(), bytes);
+            return this;
+        }
+
         public Naite build() {
-            return new Naite(storage, clock, retention);
+            return new Naite(storage, clock, retention, limits);
         }
     }
 }

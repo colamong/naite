@@ -76,17 +76,16 @@ try {
 
 ```java
 Snapshot latest = naite.latest(bundle).orElseThrow();
-BundleDiff diff = BundleDiff.between(latest.documents(), draft); // 읽거나 저장하지 않습니다
+BundleDiff diff = naite.diff(latest.documents(), draft); // 읽거나 저장하지 않습니다
 
 // 승인한 뒤에 저장합니다. 그사이 다른 사람이 저장했다면 VersionConflictException이 납니다.
 naite.save(bundle, latest.version(), draft);
 ```
 
-`between`은 어떤 `Map` 두 개든 비교합니다. 옛 버전과 초안, 초안 두 개를 비교할 수 있고, 첫 버전은 `Map.of()`와 비교하면 됩니다.
+이 `diff`는 어떤 `Map` 두 개든 비교합니다. 옛 버전과 초안, 초안 두 개를 비교할 수 있고, 첫 버전은 `Map.of()`와 비교하면 됩니다.
+너무 긴 문서처럼 `save`가 거부할 초안은 `diff`도 거부합니다([설정](#설정)).
 
-`between`은 어떤 문서가 바뀌었는지만 찾습니다. 줄 단위 비교는 `lines()`나 `toUnifiedDiff()`를 부를 때 하고, 문서가 길수록 오래
-걸립니다. 아주 짧은 줄로만 채운 16MiB 문서 두 개는 노트북에서 몇 초가 걸렸습니다. 다른 사람이 올린 문서를 비교한다면 부르기 전에
-길이를 확인하세요.
+어떤 문서가 바뀌었는지만 찾습니다. 줄 단위 비교는 `lines()`나 `toUnifiedDiff()`를 부를 때 하고, 문서가 길수록 오래 걸립니다.
 
 알아 두면 좋은 점입니다.
 
@@ -103,6 +102,12 @@ naite.save(bundle, latest.version(), draft);
 | `naite.schema.create` | `true` | 시작할 때 없는 표를 만듭니다. Flyway나 Liquibase로 [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql)을 실행한다면 끄세요 |
 | `naite.retention.keep-last` | 없음 | 묶음마다 최근 버전을 이만큼 남깁니다 |
 | `naite.retention.max-age` | 없음 | 이보다 오래된 버전을 지웁니다. 예: `90d` |
+| `naite.limits.document-size` | `16MB` | 새로 넣거나 고친 문서가 이보다 길면 저장과 비교를 거부합니다. 낮출 수만 있습니다 |
+| `naite.limits.bundle-size` | `64MB` | 묶음의 문서를 모두 합친 크기에 같은 제한을 겁니다. 낮출 수만 있습니다 |
+
+**모르는 사람이 올린 문서를 받는다면 제한을 낮추세요.** 예를 들어 `1MB`와 `10MB`로 정합니다. 비교에 걸리는 시간도 함께 줄어듭니다.
+이미 저장한 문서는 그대로 읽고 복원할 수 있습니다. Spring 없이 쓸 때는 빌더의 `maxDocumentBytes`와 `maxBundleBytes`를 부릅니다.
+한 사람이 요청을 너무 자주 보내는 것은 naite가 막지 않습니다.
 
 옛 버전은 저장할 때마다 같은 트랜잭션에서 지웁니다. 최신 버전은 항상 남습니다. **둘 다 설정하면 두 조건을 모두 지킨 버전만
 남습니다.** `max-age`보다 오래된 버전은 `keep-last` 개수 안에 있어도 지워집니다. Java에서는

@@ -69,7 +69,7 @@ public final class HistoryModel {
     private void checkDiff(long before, long after) {
         assertThat(naite.diff(bundle, before, after))
                 .as("diff of %d and %d", before, after)
-                .isEqualTo(BundleDiff.between(kept.get(before), kept.get(after)));
+                .isEqualTo(naite.diff(kept.get(before), kept.get(after)));
     }
 
     private void save() {

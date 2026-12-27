@@ -46,9 +46,14 @@ public final class VersionWriter {
 
     /** Saves {@code edit} as a new version, prunes the bundle, and returns the version. */
     public static long save(
-            WriteSession session, Edit edit, Commit commit, Optional<Retention> retention, Instant now) {
+            WriteSession session,
+            Edit edit,
+            SizeLimits limits,
+            Commit commit,
+            Optional<Retention> retention,
+            Instant now) {
         try (DocCodec codec = new DocCodec()) {
-            return new VersionWriter(session, codec).save(edit, commit, retention, now);
+            return new VersionWriter(session, codec).save(edit, limits, commit, retention, now);
         }
     }
 
@@ -66,7 +71,8 @@ public final class VersionWriter {
         return edit.removals();
     }
 
-    private long save(Edit edit, Commit commit, Optional<Retention> retention, Instant now) {
+    private long save(
+            Edit edit, SizeLimits limits, Commit commit, Optional<Retention> retention, Instant now) {
         Collection<String> removals = removals(edit);
         Map<String, byte[]> hashes = new HashMap<>();
         docs.forEach((key, doc) -> hashes.put(key, doc.hash()));
@@ -82,7 +88,7 @@ public final class VersionWriter {
                 written.put(key, raw);
             }
         });
-        requireBundleFits(written, removals);
+        requireFits(limits, written, removals);
 
         int nextDocId = head.nextDocId();
         List<HeadContent> upserts = new ArrayList<>();
@@ -139,8 +145,9 @@ public final class VersionWriter {
         }
     }
 
-    private void requireBundleFits(Map<String, byte[]> written, Collection<String> removals) {
-        long bytes = docs.values().stream().mapToLong(HeadDoc::size).sum();
+    private void requireFits(SizeLimits limits, Map<String, byte[]> written, Collection<String> removals) {
+        long before = docs.values().stream().mapToLong(HeadDoc::size).sum();
+        long bytes = before;
         for (String key : removals) {
             bytes -= docs.get(key).size();
         }
@@ -148,7 +155,7 @@ public final class VersionWriter {
             HeadDoc old = docs.get(entry.getKey());
             bytes += entry.getValue().length - (old == null ? 0 : old.size());
         }
-        Limits.bundleSize(bytes);
+        limits.check(written, before, bytes);
     }
 
     /** Bounds the rows, the bytes and the expanded text that reading an old version takes. */

@@ -23,7 +23,9 @@ public class NaiteAutoConfiguration {
         if (properties.schema().create()) {
             Naite.createSchema(dataSource);
         }
-        Naite.Builder builder = Naite.using(new SpringConnectionStorage(dataSource));
+        Naite.Builder builder = Naite.using(new SpringConnectionStorage(dataSource))
+                .maxDocumentBytes(Math.toIntExact(properties.limits().documentSize().toBytes()))
+                .maxBundleBytes(properties.limits().bundleSize().toBytes());
         retention(properties.retention()).ifPresent(builder::retention);
         return builder.build();
     }

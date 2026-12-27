@@ -3,15 +3,18 @@ package io.github.colamong.naite.spring;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.util.unit.DataSize;
 
 /**
  * Settings of naite.
  *
  * @param schema how the tables are created
  * @param retention which versions to keep; without any limit, all of them
+ * @param limits how long documents may be
  */
 @ConfigurationProperties("naite")
-public record NaiteProperties(@DefaultValue Schema schema, @DefaultValue Retention retention) {
+public record NaiteProperties(
+        @DefaultValue Schema schema, @DefaultValue Retention retention, @DefaultValue Limits limits) {
 
     /**
      * How the tables are created.
@@ -27,4 +30,13 @@ public record NaiteProperties(@DefaultValue Schema schema, @DefaultValue Retenti
      * @param maxAge how long to keep versions
      */
     public record Retention(Integer keepLast, Duration maxAge) {}
+
+    /**
+     * How long documents may be in UTF-8. Lower the limits if people you do not trust send you documents. The defaults
+     * are also the highest values.
+     *
+     * @param documentSize the most for a document that is new or changed
+     * @param bundleSize the most for all documents of a bundle together
+     */
+    public record Limits(@DefaultValue("16MB") DataSize documentSize, @DefaultValue("64MB") DataSize bundleSize) {}
 }

@@ -4,7 +4,9 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
 
 ## 0.3.0 (unreleased)
 
-- `BundleDiff.between` compares any two maps of documents, so you can show what a draft changes before you save it.
+- `naite.diff(before, after)` compares any two maps of documents, so you can show what a draft changes before you save it.
+- `maxDocumentBytes` and `maxBundleBytes`, or `naite.limits.document-size` and `naite.limits.bundle-size`, lower the limits of
+  16 MiB and 64 MiB. They apply to saving and comparing. What is stored already stays usable.
 - **Breaking:** `BundleDiff` has no `before()` and `after()` any more. They repeated the versions that you had passed to
   `Naite.diff`. If you made one yourself, write `new BundleDiff(changes)` instead of `new BundleDiff(1, 2, changes)`.
 - Comparing large documents that differ a lot takes milliseconds instead of seconds: 40 ms instead of 2.3 s for 20,000 lines

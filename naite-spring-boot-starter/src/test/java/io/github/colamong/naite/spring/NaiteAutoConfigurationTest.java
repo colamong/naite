@@ -2,6 +2,7 @@ package io.github.colamong.naite.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import io.github.colamong.naite.Naite;
@@ -99,6 +100,21 @@ class NaiteAutoConfigurationTest {
             assertThat(naite.versions(bundle + "-age")).hasSize(2);
         });
         runner.withPropertyValues("naite.retention.keep-last=0")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void limitsSizesAsConfigured() {
+        runner.withPropertyValues("naite.limits.document-size=1KB", "naite.limits.bundle-size=2KB")
+                .run(context -> {
+                    Naite naite = context.getBean(Naite.class);
+                    String text = "x".repeat(1024);
+                    naite.save(bundle, 0, Map.of("a", text, "b", text));
+                    assertThatIllegalArgumentException().isThrownBy(() -> naite.save(bundle, 1, Map.of("a", text + "x")));
+                    assertThatIllegalArgumentException()
+                            .isThrownBy(() -> naite.diff(Map.of(), Map.of("a", text, "b", text, "c", "x")));
+                });
+        runner.withPropertyValues("naite.limits.document-size=17MB")
                 .run(context -> assertThat(context).hasFailed());
     }
 

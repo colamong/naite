@@ -77,17 +77,17 @@ To show what would change before you save it, compare the documents themselves:
 
 ```java
 Snapshot latest = naite.latest(bundle).orElseThrow();
-BundleDiff diff = BundleDiff.between(latest.documents(), draft); // reads and saves nothing
+BundleDiff diff = naite.diff(latest.documents(), draft); // reads and saves nothing
 
 // Once it is approved. If someone saved in the meantime, this throws a VersionConflictException.
 naite.save(bundle, latest.version(), draft);
 ```
 
-`between` compares any two maps: a draft with an old version, two drafts, or `Map.of()` with the first version.
+This `diff` compares any two maps: a draft with an old version, two drafts, or `Map.of()` with the first version. It refuses
+a draft that `save` would refuse, for example because it is [too long](#settings).
 
 It only finds out which documents changed. The comparison line by line runs when you call `lines()` or `toUnifiedDiff()`,
-and its time grows with the length of the documents: two documents of 16 MiB with nothing but very short lines took a few
-seconds on a laptop. If other people send you the documents, check their length before you call these.
+and its time grows with the length of the documents.
 
 Good to know:
 
@@ -105,6 +105,12 @@ Good to know:
 | `naite.schema.create` | `true` | Creates missing tables at startup. Turn it off if Flyway or Liquibase runs [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql) |
 | `naite.retention.keep-last` | none | Keeps this many of the newest versions of a bundle |
 | `naite.retention.max-age` | none | Removes versions older than this, for example `90d` |
+| `naite.limits.document-size` | `16MB` | Refuses to save or compare a new or changed document that is longer. Can only be lowered |
+| `naite.limits.bundle-size` | `64MB` | The same for all documents of a bundle together. Can only be lowered |
+
+**If people you do not trust send you documents, lower the limits**, for example to `1MB` and `10MB`. They also bound how
+long a comparison takes. What you have saved already stays readable and can be restored. Without Spring, call
+`maxDocumentBytes` and `maxBundleBytes` on the builder. naite does not limit how often someone may call you.
 
 Retention runs after each save, in the same transaction. The latest version always stays. **With both settings, a version has
 to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is
