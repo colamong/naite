@@ -55,12 +55,30 @@ class LineMatcherTest {
         }
     }
 
+    /** Lines that occur more than once must not count as a place to divide at. */
+    @Test
+    void needsFewUniqueLinesToFindALargeBlockThatMoved() {
+        Random random = new Random(1);
+        int[] before = IntStream.range(0, 10_000)
+                .map(i -> i % 50 == 0 ? 1000 + i : random.nextInt(50))
+                .toArray();
+        int[] after = concat(
+                Arrays.copyOf(before, 500),
+                Arrays.copyOfRange(before, 1100, 8000),
+                Arrays.copyOfRange(before, 500, 1100),
+                Arrays.copyOfRange(before, 8000, 10_000));
+
+        assertThat(changes(LineMatcher.compare(before, after))).isEqualTo(2 * 600);
+    }
+
     @Test
     void searchesLessOnlyInLargeTexts() {
         assertThat(LineMatcher.stepsFor(0)).isEqualTo(256);
-        assertThat(LineMatcher.stepsFor(250_000)).isEqualTo(256);
-        assertThat(LineMatcher.stepsFor(1_000_000)).isBetween(33, 255);
-        assertThat(LineMatcher.stepsFor(32_000_000)).isEqualTo(32);
+        assertThat(LineMatcher.stepsFor(262_144)).isEqualTo(256);
+        assertThat(LineMatcher.stepsFor(262_145)).isEqualTo(255);
+        assertThat(LineMatcher.stepsFor(1_000_000)).isEqualTo(67);
+        assertThat(LineMatcher.stepsFor(2_033_601)).isEqualTo(33);
+        assertThat(LineMatcher.stepsFor(2_033_602)).isEqualTo(32);
         assertThat(LineMatcher.stepsFor(2L * Integer.MAX_VALUE)).isEqualTo(32);
     }
 
@@ -73,8 +91,28 @@ class LineMatcherTest {
         Unmatched unmatched = LineMatcher.compare(before, after);
 
         assertPairsUp(before, after, unmatched);
-        assertThat(unmatched).isEqualTo(LineMatcher.compare(before, after, LineMatcher.stepsFor(1_000_000)));
+        assertThat(unmatched).isEqualTo(LineMatcher.compare(before, after, 67));
         assertThat(unmatched).isNotEqualTo(LineMatcher.compare(before, after, LineMatcher.MAX_STEPS));
+    }
+
+    /** The only line that occurs once has moved from one end to the other. Pairing it up would leave nothing else. */
+    @Test
+    void keepsRepeatedLinesAroundAUniqueLineThatMoved() {
+        for (int changed : new int[] {254, 600, 2000}) {
+            for (int kept : new int[] {5000, 131_000}) {
+                int[] before = concat(runs(1, 0), runs(kept, 1), runs(changed, 2), runs(1, 3));
+                int[] after = concat(runs(1, 2), runs(changed, 3), runs(kept, 1), runs(1, 0));
+                int shortest = 2 * (changed + 2); // Everything but the lines 1.
+
+                for (Unmatched unmatched : List.of(
+                        LineMatcher.compare(before, after),
+                        LineMatcher.compare(after, before),
+                        LineMatcher.compare(reversed(before), reversed(after)),
+                        LineMatcher.compare(reversed(after), reversed(before)))) {
+                    assertThat(changes(unmatched)).isLessThanOrEqualTo(2 * shortest);
+                }
+            }
+        }
     }
 
     @Test
@@ -162,6 +200,8 @@ class LineMatcherTest {
     /** The lines that are left on both sides have to be the same, in the same order. */
     private static void assertPairsUp(int[] before, int[] after, Unmatched unmatched) {
         assertThat(without(before, unmatched.before())).isEqualTo(without(after, unmatched.after()));
+        assertThat(unmatched.before().length()).isLessThanOrEqualTo(before.length);
+        assertThat(unmatched.after().length()).isLessThanOrEqualTo(after.length);
     }
 
     private static int[] without(int[] lines, BitSet changed) {

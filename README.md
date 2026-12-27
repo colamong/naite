@@ -86,8 +86,8 @@ naite.save(bundle, latest.version(), draft);
 `between` compares any two maps: a draft with an old version, two drafts, or `Map.of()` with the first version.
 
 It only finds out which documents changed. The comparison line by line runs when you call `lines()` or `toUnifiedDiff()`,
-and takes up to about 3 seconds for a document of 16 MiB. If other people send you the documents, check their length before
-you call these.
+and its time grows with the length of the documents: two documents of 16 MiB with nothing but very short lines took a few
+seconds on a laptop. If other people send you the documents, check their length before you call these.
 
 Good to know:
 
