@@ -22,7 +22,7 @@ class LineMatcherTest {
             int[] before = numbers(random, random.nextInt(40), 1 + random.nextInt(10));
             int[] after = numbers(random, random.nextInt(40), 1 + random.nextInt(10));
 
-            Unmatched unmatched = LineMatcher.compare(before, after);
+            Unmatched unmatched = compare(before, after);
 
             assertPairsUp(before, after, unmatched);
             assertThat(changes(unmatched))
@@ -51,7 +51,7 @@ class LineMatcherTest {
             for (int edit = 0; edit < LineMatcher.MAX_STEPS; edit++) {
                 after[random.nextInt(after.length)] = random.nextInt(40);
             }
-            assertThat(changes(LineMatcher.compare(before, after))).isEqualTo(shortest(before, after));
+            assertThat(changes(compare(before, after))).isEqualTo(shortest(before, after));
         }
     }
 
@@ -68,7 +68,7 @@ class LineMatcherTest {
                 Arrays.copyOfRange(before, 500, 1100),
                 Arrays.copyOfRange(before, 8000, 10_000));
 
-        assertThat(changes(LineMatcher.compare(before, after))).isEqualTo(2 * 600);
+        assertThat(changes(compare(before, after))).isEqualTo(2 * 600);
     }
 
     @Test
@@ -88,7 +88,7 @@ class LineMatcherTest {
         int[] before = numbers(random, 500_000, 2);
         int[] after = numbers(random, 500_000, 2);
 
-        Unmatched unmatched = LineMatcher.compare(before, after);
+        Unmatched unmatched = compare(before, after);
 
         assertPairsUp(before, after, unmatched);
         assertThat(unmatched).isEqualTo(LineMatcher.compare(before, after, 67));
@@ -132,14 +132,57 @@ class LineMatcherTest {
                 int shortest = 2 * (changed + 2); // Everything but the lines 1.
 
                 for (Unmatched unmatched : List.of(
-                        LineMatcher.compare(before, after),
-                        LineMatcher.compare(after, before),
-                        LineMatcher.compare(reversed(before), reversed(after)),
-                        LineMatcher.compare(reversed(after), reversed(before)))) {
+                        compare(before, after),
+                        compare(after, before),
+                        compare(reversed(before), reversed(after)),
+                        compare(reversed(after), reversed(before)))) {
                     assertThat(changes(unmatched)).isLessThanOrEqualTo(2 * shortest);
                 }
             }
         }
+    }
+
+    @Test
+    void keepsRepeatedLinesAroundManyUniqueLinesThatMoved() {
+        int[] moved = IntStream.range(10, 2510).toArray();
+        int[] before = concat(moved, runs(5000, 1), runs(600, 2));
+        int[] after = concat(runs(600, 3), runs(5000, 1), moved);
+
+        int pairingUpWhatMoved = 2 * (5000 + 600);
+
+        assertThat(changes(compare(before, after))).isLessThan(pairingUpWhatMoved);
+        assertThat(changes(compare(after, before))).isLessThan(pairingUpWhatMoved);
+    }
+
+    @Test
+    void pairsUpLongRunsOfTheSameLine() {
+        for (int length : new int[] {300, 2000, 10_000}) {
+            int[][] blocks = {runs(length, 0), runs(length, 1)};
+            int[] before = concat(IntStream.range(0, 12).mapToObj(i -> blocks[i % 2]).toArray(int[][]::new));
+            int[] after = concat(IntStream.range(1, 13).mapToObj(i -> blocks[i % 2]).toArray(int[][]::new));
+
+            Unmatched unmatched = compare(before, after);
+
+            assertPairsUp(before, after, unmatched);
+            assertThat(changes(unmatched)).isEqualTo(2 * length);
+        }
+    }
+
+    @Test
+    void pairsUpEqualLinesInRunsOfAnyLength() {
+        Random random = new Random(7);
+        for (int round = 0; round < 20_000; round++) {
+            int[] before = randomRuns(random);
+            int[] after = randomRuns(random);
+
+            assertPairsUp(before, after, LineMatcher.compare(before, after, 1 + random.nextInt(4)));
+        }
+    }
+
+    private static int[] randomRuns(Random random) {
+        return concat(IntStream.range(0, random.nextInt(8))
+                .mapToObj(i -> runs(1 + random.nextInt(12), random.nextInt(4)))
+                .toArray(int[][]::new));
     }
 
     @Test
@@ -152,7 +195,7 @@ class LineMatcherTest {
                                 IntStream.concat(IntStream.range(100, 1100), IntStream.range(10_000, 20_000))))
                 .toArray();
 
-        Unmatched unmatched = LineMatcher.compare(before, after);
+        Unmatched unmatched = compare(before, after);
 
         assertPairsUp(before, after, unmatched);
         assertThat(changes(unmatched)).isEqualTo(2000);
@@ -172,7 +215,7 @@ class LineMatcherTest {
             after[3 * i + 1] = blocks + 2;
         }
 
-        assertPairsUp(before, after, LineMatcher.compare(before, after));
+        assertPairsUp(before, after, compare(before, after));
     }
 
     /** Only the walk from the end gets through the long run of equal lines, and it must not do so again and again. */
@@ -183,8 +226,8 @@ class LineMatcherTest {
         int[] before = concat(runs(run, 0), runs(1, 3), runs(run, 1), runs(1, 0));
         int[] after = concat(runs(run, 3), runs(1, 0), runs(run, 1), runs(1, 3));
 
-        Unmatched forwards = LineMatcher.compare(before, after);
-        Unmatched backwards = LineMatcher.compare(reversed(before), reversed(after));
+        Unmatched forwards = compare(before, after);
+        Unmatched backwards = compare(reversed(before), reversed(after));
 
         assertPairsUp(before, after, forwards);
         assertPairsUp(reversed(before), reversed(after), backwards);
@@ -216,12 +259,16 @@ class LineMatcherTest {
             int[] before = numbers(random, 5000, distinct);
             int[] after = numbers(random, 5000, distinct);
 
-            Unmatched unmatched = LineMatcher.compare(before, after);
+            Unmatched unmatched = compare(before, after);
 
             assertPairsUp(before, after, unmatched);
             assertThat(changes(unmatched)).as("%d distinct lines", distinct)
                     .isLessThan(shortest(before, after) * 11 / 10);
         }
+    }
+
+    private static Unmatched compare(int[] before, int[] after) {
+        return LineMatcher.compare(before, after, LineMatcher.stepsFor((long) before.length + after.length));
     }
 
     /** The lines that are left on both sides have to be the same, in the same order. */
