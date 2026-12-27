@@ -115,6 +115,26 @@ class NaiteAutoConfigurationTest {
                     .rootCause()
                     .hasMessageContaining("naite.retention.max-versions"));
         }
+        runner.withBean(Naite.class, () -> Naite.inMemory().build())
+                .withPropertyValues("naite.retention.keep-last=100")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void refusesWrongSettingsBeforeItTouchesTheDatabase() {
+        for (String wrong : List.of(
+                "naite.retention.max-versions=0",
+                "naite.retention.min-versions=0",
+                "naite.retention.max-age=0d",
+                "naite.limits.document-size=17MB")) {
+            runner.withPropertyValues(wrong).run(context -> {
+                assertThat(context).hasFailed().getFailure().hasRootCauseInstanceOf(IllegalArgumentException.class);
+                assertThat(new JdbcTemplate(DATABASE.dataSource())
+                                .queryForObject("SELECT to_regclass('naite_bundle')::text", String.class))
+                        .as(wrong)
+                        .isNull();
+            });
+        }
     }
 
     @Test
@@ -146,10 +166,24 @@ class NaiteAutoConfigurationTest {
             }
             assertThat(naite.versions(bundle + "-alone")).hasSize(5);
         });
+        runner.withPropertyValues(
+                        "naite.retention.max-versions=4",
+                        "naite.retention.max-age=1ms",
+                        "naite.retention.min-versions=3")
+                .run(context -> {
+                    Naite naite = context.getBean(Naite.class);
+                    for (int version = 0; version < 5; version++) {
+                        naite.save(bundle + "-all", version, Map.of("a", "text " + version));
+                        Thread.sleep(5);
+                    }
+                    assertThat(naite.versions(bundle + "-all")).extracting("version").containsExactly(5L, 4L, 3L);
+                });
         runner.withPropertyValues("naite.retention.max-versions=2", "naite.retention.min-versions=3")
-                .run(context -> assertThat(context).hasFailed());
-        runner.withPropertyValues("naite.retention.min-versions=0")
-                .run(context -> assertThat(context).hasFailed());
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .rootCause()
+                        .hasMessageContaining("minimum of 3"));
     }
 
     @Test

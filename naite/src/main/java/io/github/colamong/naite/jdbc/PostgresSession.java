@@ -119,11 +119,11 @@ final class PostgresSession implements WriteSession {
                        (SELECT version FROM bundle) - ? + 1,
                        LEAST(
                            (SELECT version FROM bundle) - ? + 1,
-                           COALESCE((SELECT version FROM naite_history
+                           COALESCE((SELECT version - 1 FROM naite_history
                                       WHERE bundle_id = (SELECT id FROM bundle) AND created_at >= ?
                                       ORDER BY version LIMIT 1),
-                                    (SELECT CASE WHEN created_at >= ? THEN version ELSE version + 1 END
-                                       FROM bundle)) - 1))""";
+                                    (SELECT CASE WHEN created_at >= ? THEN version - 1 ELSE version END
+                                       FROM bundle))))""";
 
     private static final String COMMIT = ";COMMIT";
 

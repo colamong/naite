@@ -46,7 +46,7 @@ public sealed interface Retention permits RetentionLimits {
 
     /**
      * Returns a copy that keeps the newest {@code count} versions, counting the latest one, even if they are too old. Leave
-     * it out if everything has to be gone after the maximum age.
+     * it out if all replaced versions have to be gone after the maximum age.
      */
     default Retention andMinVersions(int count) {
         return new RetentionLimits(maxVersions(), maxAge(), OptionalInt.of(count));

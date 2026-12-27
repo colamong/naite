@@ -20,18 +20,24 @@ import org.springframework.core.env.Environment;
 @EnableConfigurationProperties(NaiteProperties.class)
 public class NaiteAutoConfiguration {
 
+    /** Refuses the old name of a setting even if the application has its own {@link Naite}. */
+    NaiteAutoConfiguration(Environment environment) {
+        refuseOldName(environment);
+    }
+
     @Bean
     @ConditionalOnMissingBean
-    Naite naite(DataSource dataSource, NaiteProperties properties, Environment environment) {
-        refuseOldName(environment);
-        if (properties.schema().create()) {
-            Naite.createSchema(dataSource);
-        }
+    Naite naite(DataSource dataSource, NaiteProperties properties) {
         Naite.Builder builder = Naite.using(new SpringConnectionStorage(dataSource))
                 .maxDocumentBytes(Math.toIntExact(properties.limits().documentSize().toBytes()))
                 .maxBundleBytes(properties.limits().bundleSize().toBytes());
         retention(properties.retention()).ifPresent(builder::retention);
-        return builder.build();
+        Naite naite = builder.build();
+        // Last, so that wrong settings leave the database alone.
+        if (properties.schema().create()) {
+            Naite.createSchema(dataSource);
+        }
+        return naite;
     }
 
     /** Ignoring it would keep every version, and nobody would notice. */
@@ -44,18 +50,17 @@ public class NaiteAutoConfiguration {
     }
 
     private static Optional<Retention> retention(NaiteProperties.Retention limits) {
-        if (limits.maxVersions() == null && limits.maxAge() == null && limits.minVersions() == null) {
-            return Optional.empty();
-        }
-        // The highest maximum removes nothing. It lets a wrong minimum fail even if nothing else is set.
-        Retention retention =
-                Retention.maxVersions(Optional.ofNullable(limits.maxVersions()).orElse(Integer.MAX_VALUE));
+        Optional<Retention> maximum = Optional.ofNullable(limits.maxVersions()).map(Retention::maxVersions);
         if (limits.maxAge() != null) {
-            retention = retention.andMaxAge(limits.maxAge());
+            maximum = Optional.of(maximum.map(retention -> retention.andMaxAge(limits.maxAge()))
+                    .orElseGet(() -> Retention.maxAge(limits.maxAge())));
         }
-        if (limits.minVersions() != null) {
-            retention = retention.andMinVersions(limits.minVersions());
+        if (limits.minVersions() == null) {
+            return maximum;
         }
-        return Optional.of(retention);
+        // Without a maximum, nothing is removed, but a wrong minimum fails all the same.
+        Retention withMinimum =
+                maximum.orElseGet(() -> Retention.maxVersions(Integer.MAX_VALUE)).andMinVersions(limits.minVersions());
+        return maximum.map(retention -> withMinimum);
     }
 }

@@ -31,7 +31,7 @@ public record NaiteProperties(
      * @param maxVersions how many of the newest versions may stay
      * @param maxAge how long versions may stay after a newer one replaced them; a number without a unit counts days
      * @param minVersions how many of the newest versions stay even if they are older than max-age; leave it out if
-     *     everything has to be gone after max-age
+     *     all replaced versions have to be gone after max-age
      */
     public record Retention(
             Integer maxVersions, @DurationUnit(ChronoUnit.DAYS) Duration maxAge, Integer minVersions) {}

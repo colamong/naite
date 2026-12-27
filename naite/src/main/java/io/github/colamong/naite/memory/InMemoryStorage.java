@@ -157,13 +157,13 @@ public final class InMemoryStorage implements BundleStorage {
         private int prune(Cutoff cutoff) {
             Head head = head();
             long firstByCount = head.version() - cutoff.maxVersions() + 1;
-            long firstSavedInTime = bundle.history().values().stream()
+            // The version before the first one that was saved in time was the latest until then.
+            long firstReplacedInTime = bundle.history().values().stream()
                     .filter(row -> !row.createdAt().isBefore(cutoff.since()))
-                    .mapToLong(HistoryRow::version)
+                    .mapToLong(row -> row.version() - 1)
                     .findFirst()
-                    .orElse(head.createdAt().isBefore(cutoff.since()) ? head.version() + 1 : head.version());
-            // The version before that one was the latest until then.
-            long firstByAge = Math.min(head.version() - cutoff.minVersions() + 1, firstSavedInTime - 1);
+                    .orElse(head.createdAt().isBefore(cutoff.since()) ? head.version() : head.version() - 1);
+            long firstByAge = Math.min(head.version() - cutoff.minVersions() + 1, firstReplacedInTime);
             NavigableMap<Long, HistoryRow> kept =
                     new TreeMap<>(bundle.history().tailMap(Math.max(firstByCount, firstByAge), true));
             int removed = bundle.history().size() - kept.size();
