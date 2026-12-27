@@ -42,7 +42,8 @@ public record BundleDiff(SortedMap<String, DocumentChange> changes) {
 
     /**
      * Returns a patch in the format of {@code git diff}. {@code git apply} reads it if every key is also a path that
-     * Git accepts; it refuses paths such as {@code ../notes.md}.
+     * Git accepts; it refuses paths such as {@code ../notes.md}. Each call compares every modified document line by line;
+     * see {@link DocumentChange.Modified#lines()}.
      */
     public String toUnifiedDiff() {
         return UnifiedDiff.of(changes);

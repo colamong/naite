@@ -84,6 +84,9 @@ naite.save(bundle, latest.version(), draft);
 
 `between`은 어떤 `Map` 두 개든 비교합니다. 옛 버전과 초안, 초안 두 개를 비교할 수 있고, 첫 버전은 `Map.of()`와 비교하면 됩니다.
 
+`between`은 어떤 문서가 바뀌었는지만 찾습니다. 줄 단위 비교는 `lines()`나 `toUnifiedDiff()`를 부를 때 하고, 16MiB 문서라면
+길게는 3초쯤 걸립니다. 다른 사람이 올린 문서를 비교한다면 부르기 전에 길이를 확인하세요.
+
 알아 두면 좋은 점입니다.
 
 - `versions`는 최신 버전부터 보여 줍니다. 버전마다 `version()`, `createdAt()`, `author()`, `message()`가 있습니다. 나눠 읽을

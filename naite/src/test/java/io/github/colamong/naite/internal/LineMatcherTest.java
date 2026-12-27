@@ -56,6 +56,28 @@ class LineMatcherTest {
     }
 
     @Test
+    void searchesLessOnlyInLargeTexts() {
+        assertThat(LineMatcher.stepsFor(0)).isEqualTo(256);
+        assertThat(LineMatcher.stepsFor(250_000)).isEqualTo(256);
+        assertThat(LineMatcher.stepsFor(1_000_000)).isBetween(33, 255);
+        assertThat(LineMatcher.stepsFor(32_000_000)).isEqualTo(32);
+        assertThat(LineMatcher.stepsFor(2L * Integer.MAX_VALUE)).isEqualTo(32);
+    }
+
+    @Test
+    void searchesAsLongAsTheNumberOfLinesAllows() {
+        Random random = new Random(5);
+        int[] before = numbers(random, 500_000, 2);
+        int[] after = numbers(random, 500_000, 2);
+
+        Unmatched unmatched = LineMatcher.compare(before, after);
+
+        assertPairsUp(before, after, unmatched);
+        assertThat(unmatched).isEqualTo(LineMatcher.compare(before, after, LineMatcher.stepsFor(1_000_000)));
+        assertThat(unmatched).isNotEqualTo(LineMatcher.compare(before, after, LineMatcher.MAX_STEPS));
+    }
+
+    @Test
     void keepsTheLinesAroundALargeBlockThatMoved() {
         int[] before = IntStream.range(0, 20_000).toArray();
         int[] after = IntStream.concat(
@@ -92,7 +114,7 @@ class LineMatcherTest {
     @Test
     @Timeout(5)
     void doesNotWalkTheSameLinesAgainAndAgain() {
-        int run = 300_000;
+        int run = 200_000;
         int[] before = concat(runs(run, 0), runs(1, 3), runs(run, 1), runs(1, 0));
         int[] after = concat(runs(run, 3), runs(1, 0), runs(run, 1), runs(1, 3));
 

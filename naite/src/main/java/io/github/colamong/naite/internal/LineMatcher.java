@@ -13,8 +13,8 @@ import java.util.stream.IntStream;
  * Finds the lines that two texts do not share, with the linear-space algorithm of Eugene W. Myers, "An O(ND) Difference
  * Algorithm and Its Variations" (1986). Lines are given as numbers from 0: equal lines have equal numbers.
  *
- * <p>The search for a place to split a region gives up after a number of steps. Then the lines that occur once on each
- * side divide the region, and where that has been done the region is split at the farthest point the search has reached.
+ * <p>The search for a place to split a region gives up after a number of steps, which is smaller for very large texts.
+ * Then the lines that occur once on each side divide the region, and where that has been done the region is split at the farthest point the search has reached.
  * So the time grows with the length of the texts and not with the number of differences. The result always turns one text
  * into the other. It is the shortest one if the differences are few.
  */
@@ -22,6 +22,12 @@ final class LineMatcher {
 
     /** Up to twice as many changed lines in a region are still found exactly. */
     static final int MAX_STEPS = 256;
+
+    /** Fewer steps save little more time and mark many more lines than necessary. */
+    private static final int MIN_STEPS = 32;
+
+    /** Steps times lines. Above it, a text of many short lines would take many seconds. */
+    private static final long MAX_WORK = 1L << 26;
 
     private static final int UNREACHABLE = -1;
     private static final int REPEATED = -1;
@@ -54,7 +60,12 @@ final class LineMatcher {
     record Unmatched(BitSet before, BitSet after) {}
 
     static Unmatched compare(int[] before, int[] after) {
-        return compare(before, after, MAX_STEPS);
+        return compare(before, after, stepsFor((long) before.length + after.length));
+    }
+
+    /** How long to search in texts with so many lines in total: as long as possible, unless they are very large. */
+    static int stepsFor(long lines) {
+        return Math.clamp(MAX_WORK / Math.max(lines, 1), MIN_STEPS, MAX_STEPS);
     }
 
     static Unmatched compare(int[] before, int[] after, int maxSteps) {
