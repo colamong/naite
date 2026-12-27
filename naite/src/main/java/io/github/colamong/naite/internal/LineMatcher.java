@@ -72,11 +72,7 @@ final class LineMatcher {
         }
     }
 
-    static Unmatched compare(int[] before, int[] after) {
-        return compare(before, after, stepsFor((long) before.length + after.length));
-    }
-
-    /** How long to search in texts with so many lines in total: as long as possible, unless they are very large. */
+    /** How long to search in texts with so many lines on both sides together: as long as possible, unless they are very large. */
     static int stepsFor(long lines) {
         return Math.clamp(MAX_WORK / Math.max(lines, 1), MIN_STEPS, MAX_STEPS);
     }

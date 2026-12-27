@@ -40,7 +40,9 @@ public final class Differ {
     }
 
     public static List<LineChange> lines(String before, String after) {
-        return changes(split(before), split(after));
+        List<String> linesBefore = split(before);
+        List<String> linesAfter = split(after);
+        return changes(linesBefore, linesAfter, (long) linesBefore.size() + linesAfter.size());
     }
 
     /** Splits after each line feed, so that joining the lines gives the text back. */
@@ -56,10 +58,17 @@ public final class Differ {
         return lines;
     }
 
-    static List<LineChange> changes(List<String> before, List<String> after) {
+    /** Counts the parts that {@link #split} returns. */
+    static long countLines(String text) {
+        long lineFeeds = text.chars().filter(c -> c == '\n').count();
+        return text.isEmpty() || text.endsWith("\n") ? lineFeeds : lineFeeds + 1;
+    }
+
+    /** @param allLines the lines of everything the caller is about to compare; the more, the less thorough */
+    static List<LineChange> changes(List<String> before, List<String> after, long allLines) {
         BitSet changedBefore = new BitSet();
         BitSet changedAfter = new BitSet();
-        markChanges(before, changedBefore, after, changedAfter);
+        markChanges(before, changedBefore, after, changedAfter, LineMatcher.stepsFor(allLines));
 
         List<LineChange> changes = new ArrayList<>();
         int i = 0;
@@ -89,12 +98,12 @@ public final class Differ {
      * cannot match, and leaving them out makes the rest cheaper.
      */
     private static void markChanges(
-            List<String> before, BitSet changedBefore, List<String> after, BitSet changedAfter) {
+            List<String> before, BitSet changedBefore, List<String> after, BitSet changedAfter, int maxSteps) {
         Map<String, Integer> numbers = new HashMap<>(); // Numbers compare faster than lines.
         int[] candidatesBefore = candidates(before, new HashSet<>(after), numbers, changedBefore);
         int[] candidatesAfter = candidates(after, new HashSet<>(before), numbers, changedAfter);
         LineMatcher.Unmatched unmatched = LineMatcher.compare(
-                numbersOf(before, candidatesBefore, numbers), numbersOf(after, candidatesAfter, numbers));
+                numbersOf(before, candidatesBefore, numbers), numbersOf(after, candidatesAfter, numbers), maxSteps);
         unmatched.before().stream().forEach(i -> changedBefore.set(candidatesBefore[i]));
         unmatched.after().stream().forEach(i -> changedAfter.set(candidatesAfter[i]));
     }

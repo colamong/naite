@@ -12,13 +12,23 @@ public final class UnifiedDiff {
     private static final String NO_FILE = "/dev/null";
 
     private final StringBuilder out = new StringBuilder();
+    private final long allLines;
 
-    private UnifiedDiff() {}
+    private UnifiedDiff(long allLines) {
+        this.allLines = allLines;
+    }
 
     public static String of(Map<String, DocumentChange> changes) {
-        UnifiedDiff diff = new UnifiedDiff();
+        UnifiedDiff diff = new UnifiedDiff(
+                changes.values().stream().mapToLong(UnifiedDiff::linesToCompare).sum());
         changes.forEach(diff::document);
         return diff.out.toString();
+    }
+
+    private static long linesToCompare(DocumentChange change) {
+        return change instanceof DocumentChange.Modified(String before, String after)
+                ? Differ.countLines(before) + Differ.countLines(after)
+                : 0;
     }
 
     private void document(String key, DocumentChange change) {
@@ -41,7 +51,7 @@ public final class UnifiedDiff {
     private void texts(String beforeName, String before, String afterName, String after) {
         List<String> beforeLines = Differ.split(before);
         List<String> afterLines = Differ.split(after);
-        List<LineChange> changes = Differ.changes(beforeLines, afterLines);
+        List<LineChange> changes = Differ.changes(beforeLines, afterLines, allLines);
         if (changes.isEmpty()) {
             return; // An empty file was added or removed.
         }
