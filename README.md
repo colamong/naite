@@ -228,7 +228,7 @@ helps.
 - **Native code.** Compression uses [zstd-jni](https://github.com/luben/zstd-jni), which has to support your platform.
 - **Names stay.** Saving an empty bundle and pruning to one version removes all content, but the name of the bundle remains.
   Keep personal data out of bundle names.
-- A document holds at most 16 MiB and a bundle 64 MiB. Saving and pruning do not work at `SERIALIZABLE`.
+- A document holds at most 16 MiB and a bundle 64 MiB. You can lower these limits but not raise them. Saving and pruning do not work at `SERIALIZABLE`.
 
 ## How it works
 

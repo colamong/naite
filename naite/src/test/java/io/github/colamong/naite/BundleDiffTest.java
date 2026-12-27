@@ -140,4 +140,12 @@ class BundleDiffTest {
         assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(Map.of(), huge));
         assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(huge, Map.of()));
     }
+
+    @Test
+    void refusesToReadABundleThatNoVersionCanHold() {
+        String text = "a".repeat(13 * 1024 * 1024);
+        Map<String, String> huge = Map.of("a", text, "b", text, "c", text, "d", text, "e", text);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(huge, Map.of()));
+    }
 }
