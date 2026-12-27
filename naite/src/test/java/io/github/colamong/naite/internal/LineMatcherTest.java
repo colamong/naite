@@ -1,0 +1,130 @@
+package io.github.colamong.naite.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.github.difflib.algorithm.myers.MyersDiffWithLinearSpace;
+import io.github.colamong.naite.internal.LineMatcher.Unmatched;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Random;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+class LineMatcherTest {
+
+    @Test
+    void findsTheShortestDifference() {
+        Random random = new Random(1);
+        for (int round = 0; round < 20_000; round++) {
+            int[] before = numbers(random, random.nextInt(40), 1 + random.nextInt(10));
+            int[] after = numbers(random, random.nextInt(40), 1 + random.nextInt(10));
+
+            Unmatched unmatched = LineMatcher.compare(before, after);
+
+            assertPairsUp(before, after, unmatched);
+            assertThat(changes(unmatched))
+                    .as("%s to %s", Arrays.toString(before), Arrays.toString(after))
+                    .isEqualTo(shortest(before, after));
+        }
+    }
+
+    @Test
+    void pairsUpEqualLinesWhenItGivesUpEarly() {
+        Random random = new Random(2);
+        for (int round = 0; round < 20_000; round++) {
+            int[] before = numbers(random, random.nextInt(60), 1 + random.nextInt(10));
+            int[] after = numbers(random, random.nextInt(60), 1 + random.nextInt(10));
+
+            assertPairsUp(before, after, LineMatcher.compare(before, after, 1 + random.nextInt(4)));
+        }
+    }
+
+    @Test
+    void findsTheShortestDifferenceUpToTheLimit() {
+        Random random = new Random(3);
+        for (int round = 0; round < 50; round++) {
+            int[] before = numbers(random, 5000, 40);
+            int[] after = before.clone();
+            for (int edit = 0; edit < LineMatcher.MAX_STEPS; edit++) {
+                after[random.nextInt(after.length)] = random.nextInt(40);
+            }
+            assertThat(changes(LineMatcher.compare(before, after))).isEqualTo(shortest(before, after));
+        }
+    }
+
+    @Test
+    void keepsTheLinesAroundALargeBlockThatMoved() {
+        int[] before = IntStream.range(0, 20_000).toArray();
+        int[] after = IntStream.concat(
+                        IntStream.range(0, 100),
+                        IntStream.concat(
+                                IntStream.range(1100, 10_000),
+                                IntStream.concat(IntStream.range(100, 1100), IntStream.range(10_000, 20_000))))
+                .toArray();
+
+        Unmatched unmatched = LineMatcher.compare(before, after);
+
+        assertPairsUp(before, after, unmatched);
+        assertThat(changes(unmatched)).isEqualTo(2000);
+    }
+
+    /** Cutting off the ends makes the next line unique, over and over. */
+    @Test
+    @Timeout(5)
+    void doesNotDivideAgainAndAgain() {
+        int blocks = 20_000;
+        int[] before = new int[3 * blocks];
+        int[] after = new int[3 * blocks];
+        for (int i = 0; i < blocks; i++) {
+            before[3 * i] = after[3 * i] = i + 1;
+            before[3 * i + 1] = after[3 * i + 2] = i;
+            before[3 * i + 2] = blocks + 1;
+            after[3 * i + 1] = blocks + 2;
+        }
+
+        assertPairsUp(before, after, LineMatcher.compare(before, after));
+    }
+
+    @Test
+    void staysCloseToTheShortestDifferenceOfUnrelatedTexts() {
+        Random random = new Random(4);
+        for (int distinct : new int[] {2, 50, 3000}) {
+            int[] before = numbers(random, 5000, distinct);
+            int[] after = numbers(random, 5000, distinct);
+
+            Unmatched unmatched = LineMatcher.compare(before, after);
+
+            assertPairsUp(before, after, unmatched);
+            assertThat(changes(unmatched)).as("%d distinct lines", distinct)
+                    .isLessThan(shortest(before, after) * 11 / 10);
+        }
+    }
+
+    /** The lines that are left on both sides have to be the same, in the same order. */
+    private static void assertPairsUp(int[] before, int[] after, Unmatched unmatched) {
+        assertThat(without(before, unmatched.before())).isEqualTo(without(after, unmatched.after()));
+    }
+
+    private static int[] without(int[] lines, BitSet changed) {
+        return IntStream.range(0, lines.length).filter(i -> !changed.get(i)).map(i -> lines[i]).toArray();
+    }
+
+    private static int changes(Unmatched unmatched) {
+        return unmatched.before().cardinality() + unmatched.after().cardinality();
+    }
+
+    private static int shortest(int[] before, int[] after) {
+        List<Integer> source = Arrays.stream(before).boxed().toList();
+        List<Integer> target = Arrays.stream(after).boxed().toList();
+        return new MyersDiffWithLinearSpace<Integer>()
+                .computeDiff(source, target, null).stream()
+                        .mapToInt(change -> change.endOriginal - change.startOriginal + change.endRevised - change.startRevised)
+                        .sum();
+    }
+
+    private static int[] numbers(Random random, int count, int distinct) {
+        return random.ints(count, 0, distinct).toArray();
+    }
+}

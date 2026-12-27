@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -63,12 +64,15 @@ class DifferTest {
         List<String> old = before.isEmpty() ? List.of() : List.of(before.split("(?<=\n)"));
         StringBuilder text = new StringBuilder();
         int next = 0;
+        int written = 0;
         for (LineChange change : changes) {
             old.subList(next, change.beforeLine() - 1).forEach(text::append);
+            written += change.beforeLine() - 1 - next;
             next = change.beforeLine() - 1 + change.before().size();
             assertThat(old.subList(change.beforeLine() - 1, next)).isEqualTo(change.before());
-            assertThat(text.chars().filter(c -> c == '\n').count()).isEqualTo(change.afterLine() - 1);
+            assertThat(change.afterLine()).isEqualTo(written + 1);
             change.after().forEach(text::append);
+            written += change.after().size();
         }
         old.subList(next, old.size()).forEach(text::append);
         return text.toString();
@@ -78,6 +82,42 @@ class DifferTest {
     @Timeout(5)
     void comparesLargeDocumentsWithNothingInCommon() {
         assertThat(lines(numbered("before", 100_000), numbered("after", 100_000))).hasSize(1);
+    }
+
+    @Test
+    @Timeout(5)
+    void comparesLargeDocumentsInAnotherOrder() {
+        List<String> lines = new ArrayList<>(List.of(numbered("line", 100_000).split("(?<=\n)")));
+        String before = String.join("", lines);
+        Collections.shuffle(lines, new Random(5));
+        String after = String.join("", lines);
+
+        assertThat(replay(before, lines(before, after))).isEqualTo(after);
+    }
+
+    @Test
+    @Timeout(5)
+    void comparesLargeDocumentsThatRepeatFewLines() {
+        String before = repeated(new Random(1), 100_000);
+        String after = repeated(new Random(2), 100_000);
+
+        assertThat(replay(before, lines(before, after))).isEqualTo(after);
+    }
+
+    @Test
+    void findsTwoEditsInALargeDocumentThatRepeatsFewLines() {
+        List<String> lines = new ArrayList<>(List.of(repeated(new Random(1), 100_000).split("(?<=\n)")));
+        String before = String.join("", lines);
+        lines.set(10, "first edit\n");
+        lines.set(99_990, "second edit\n");
+
+        assertThat(lines(before, String.join("", lines)))
+                .extracting(LineChange::beforeLine)
+                .containsExactly(11, 99_991);
+    }
+
+    private static String repeated(Random random, int count) {
+        return random.ints(count, 0, 50).mapToObj(i -> "line " + i + "\n").collect(Collectors.joining());
     }
 
     @Test

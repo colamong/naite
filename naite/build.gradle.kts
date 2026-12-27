@@ -12,7 +12,6 @@ java {
 
 dependencies {
     implementation(libs.zstd)
-    implementation(libs.diffutils)
 
     testFixturesApi(platform(libs.junit.bom))
     testFixturesApi(libs.junit.jupiter)
@@ -22,6 +21,7 @@ dependencies {
 
     testRuntimeOnly(libs.junit.launcher)
     testImplementation(libs.postgresql)
+    testImplementation(libs.diffutils) // The judge of what the shortest difference is.
 }
 
 tasks.withType<JavaCompile>().configureEach {

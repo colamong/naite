@@ -1,10 +1,9 @@
 package io.github.colamong.naite.internal;
 
-import com.github.difflib.algorithm.Change;
-import com.github.difflib.algorithm.myers.MyersDiffWithLinearSpace;
 import io.github.colamong.naite.DocumentChange;
 import io.github.colamong.naite.LineChange;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
@@ -14,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /** Compares sets of documents document by document, and documents line by line. */
 public final class Differ {
@@ -85,26 +85,24 @@ public final class Differ {
     }
 
     /**
-     * Marks the lines that have no partner on the other side. Lines that occur on one side only are marked
-     * first: they cannot match, and the algorithm is quadratic in the number of differences.
+     * Marks the lines that have no partner on the other side. Lines that occur on one side only are marked first: they
+     * cannot match, and leaving them out makes the rest cheaper.
      */
     private static void markChanges(
             List<String> before, BitSet changedBefore, List<String> after, BitSet changedAfter) {
         Map<String, Integer> numbers = new HashMap<>(); // Numbers compare faster than lines.
-        List<Integer> candidatesBefore = candidates(before, new HashSet<>(after), numbers, changedBefore);
-        List<Integer> candidatesAfter = candidates(after, new HashSet<>(before), numbers, changedAfter);
-        List<Integer> numbersBefore = numbersOf(before, candidatesBefore, numbers);
-        List<Integer> numbersAfter = numbersOf(after, candidatesAfter, numbers);
-        for (Change change : new MyersDiffWithLinearSpace<Integer>().computeDiff(numbersBefore, numbersAfter, null)) {
-            candidatesBefore.subList(change.startOriginal, change.endOriginal).forEach(changedBefore::set);
-            candidatesAfter.subList(change.startRevised, change.endRevised).forEach(changedAfter::set);
-        }
+        int[] candidatesBefore = candidates(before, new HashSet<>(after), numbers, changedBefore);
+        int[] candidatesAfter = candidates(after, new HashSet<>(before), numbers, changedAfter);
+        LineMatcher.Unmatched unmatched = LineMatcher.compare(
+                numbersOf(before, candidatesBefore, numbers), numbersOf(after, candidatesAfter, numbers));
+        unmatched.before().stream().forEach(i -> changedBefore.set(candidatesBefore[i]));
+        unmatched.after().stream().forEach(i -> changedAfter.set(candidatesAfter[i]));
     }
 
     /** Returns the positions of the lines that also occur in {@code other}, and marks the rest as changed. */
-    private static List<Integer> candidates(
+    private static int[] candidates(
             List<String> lines, Set<String> other, Map<String, Integer> numbers, BitSet changed) {
-        List<Integer> candidates = new ArrayList<>();
+        IntStream.Builder candidates = IntStream.builder();
         for (int i = 0; i < lines.size(); i++) {
             if (other.contains(lines.get(i))) {
                 numbers.putIfAbsent(lines.get(i), numbers.size());
@@ -113,11 +111,10 @@ public final class Differ {
                 changed.set(i);
             }
         }
-        return candidates;
+        return candidates.build().toArray();
     }
 
-    private static List<Integer> numbersOf(
-            List<String> lines, List<Integer> positions, Map<String, Integer> numbers) {
-        return new ArrayList<>(positions.stream().map(lines::get).map(numbers::get).toList());
+    private static int[] numbersOf(List<String> lines, int[] positions, Map<String, Integer> numbers) {
+        return Arrays.stream(positions).map(i -> numbers.get(lines.get(i))).toArray();
     }
 }
