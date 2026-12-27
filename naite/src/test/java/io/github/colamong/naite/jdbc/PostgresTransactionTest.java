@@ -256,7 +256,6 @@ class PostgresTransactionTest {
         naite.save(bundle, 1, Map.of("a", "2"));
         clock.advance(Duration.ofDays(10));
         naite.save(bundle, 2, Map.of("a", "3"));
-        clock.advance(Duration.ofDays(10));
         try (ExecutorService other = Executors.newSingleThreadExecutor();
                 Connection connection = transaction(Connection.TRANSACTION_READ_COMMITTED)) {
             naite.on(connection).save(bundle, 3, Map.of("a", "4"));
@@ -265,10 +264,10 @@ class PostgresTransactionTest {
                 Thread.sleep(1);
             }
             connection.commit();
-            assertThat(pruned.get()).isEqualTo(2);
+            assertThat(pruned.get()).isEqualTo(1);
         }
-        // Version 3 was the latest until just now.
-        assertThat(naite.versions(bundle)).extracting(VersionInfo::version).containsExactly(4L, 3L);
+        // Version 2 was the latest until version 3, which is in the history only since the wait, was saved today.
+        assertThat(naite.versions(bundle)).extracting(VersionInfo::version).containsExactly(4L, 3L, 2L);
     }
 
     /** Otherwise the caller would see a conflict and try again, without a chance to succeed. */
