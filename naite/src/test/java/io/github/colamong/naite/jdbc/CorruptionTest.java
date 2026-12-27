@@ -7,6 +7,7 @@ import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
+import io.github.colamong.naite.NewerFormatException;
 import io.github.colamong.naite.TestDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -148,7 +149,7 @@ class CorruptionTest {
         int latest = states.size();
         try {
             assertThat(joined.latest(bundle).orElseThrow().documents()).isEqualTo(states.getLast());
-        } catch (CorruptedVersionException expected) {
+        } catch (CorruptedVersionException | NewerFormatException expected) {
             // Detected.
         }
         for (int i = 0; i < 5; i++) {
@@ -156,7 +157,7 @@ class CorruptionTest {
             int other = 1 + random.nextInt(latest);
             try {
                 assertThat(joined.read(bundle, version).documents()).isEqualTo(states.get(version - 1));
-            } catch (CorruptedVersionException expected) {
+            } catch (CorruptedVersionException | NewerFormatException expected) {
                 // Detected.
             }
             try {
@@ -164,7 +165,7 @@ class CorruptionTest {
                 Map<String, String> after = states.get(other - 1);
                 assertThat(joined.diff(bundle, version, other).changes().keySet())
                         .isEqualTo(changedKeys(before, after));
-            } catch (CorruptedVersionException expected) {
+            } catch (CorruptedVersionException | NewerFormatException expected) {
                 // Detected.
             }
         }
@@ -184,7 +185,7 @@ class CorruptionTest {
         state.put(key, "새 내용 " + random.nextInt());
         try {
             joined.save(bundle, VERSIONS, Changes.builder().put(key, state.get(key)).build());
-        } catch (CorruptedVersionException expected) {
+        } catch (CorruptedVersionException | NewerFormatException expected) {
             return;
         }
         List<Map<String, String>> states = new ArrayList<>(STATES);
@@ -212,7 +213,7 @@ class CorruptionTest {
             try {
                 assertThat(joined.read(bundle, version).documents()).isEqualTo(STATES.get(version - 1));
                 readable.add(version);
-            } catch (CorruptedVersionException expected) {
+            } catch (CorruptedVersionException | NewerFormatException expected) {
                 // Detected.
             }
         }
@@ -235,6 +236,27 @@ class CorruptionTest {
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 2));
         assertThat(naite.save(bundle, 3, Map.of("a", "four"))).isEqualTo(4);
         assertThat(naite.read(bundle, 3).documents()).isEqualTo(state);
+    }
+
+    /** Damage must not cost more than the versions that need the damaged row. */
+    @Test
+    void readsEveryVersionThatDoesNotNeedTheDamagedRow() throws SQLException {
+        String bundle = "partly-damaged";
+        for (int version = 0; version < 5; version++) {
+            naite.save(bundle, version, Map.of("a", "text " + version, "same", "same"));
+        }
+        update(bundle, "UPDATE naite_history SET payload = '\\x00' WHERE version = 3 AND bundle_id = ?");
+
+        for (int version = 1; version <= 3; version++) {
+            int damaged = version;
+            assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, damaged));
+        }
+        assertThat(naite.read(bundle, 4).documents()).containsEntry("a", "text 3");
+        assertThat(naite.latest(bundle).orElseThrow().documents()).containsEntry("a", "text 4");
+        assertThat(naite.diff(bundle, 4, 5).changes()).containsOnlyKeys("a");
+        assertThat(naite.versions(bundle)).hasSize(5);
+        assertThat(naite.save(bundle, 5, Map.of("a", "text 5"))).isEqualTo(6);
+        assertThat(naite.read(bundle, 5).documents()).containsEntry("a", "text 4");
     }
 
     /** A new document must not get the number of a row that is deleted in the same statement. */

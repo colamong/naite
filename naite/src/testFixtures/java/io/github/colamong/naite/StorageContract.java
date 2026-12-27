@@ -321,6 +321,20 @@ public abstract class StorageContract {
         assertThat(naite.read(bundle, 8).documents()).containsEntry("n", "8");
     }
 
+    /** The database keeps microseconds. A time that changes after a save would not match what the caller remembers. */
+    @Test
+    void keepsTimesInMicroseconds() {
+        Clock nanoseconds = Clock.fixed(Instant.parse("2026-01-01T00:00:00.123456789Z"), ZoneOffset.UTC);
+        Naite naite = newNaite().clock(nanoseconds).build();
+        naite.save(bundle, 0, Map.of("a", "1"));
+        naite.save(bundle, 1, Map.of("a", "2"));
+
+        Instant kept = Instant.parse("2026-01-01T00:00:00.123456Z");
+        assertThat(naite.read(bundle, 1).createdAt()).isEqualTo(kept);
+        assertThat(naite.latest(bundle).orElseThrow().createdAt()).isEqualTo(kept);
+        assertThat(naite.versions(bundle)).extracting(VersionInfo::createdAt).containsExactly(kept, kept);
+    }
+
     @Test
     void timeNeverGoesBackwards() {
         Naite naite = withVersions(2);
