@@ -3,7 +3,6 @@ package io.github.colamong.naite.jdbc;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -11,6 +10,10 @@ import java.util.stream.Stream;
 
 /** Fills the parameters of a statement from first to last. */
 final class Parameters {
+
+    /** The range of {@code timestamptz}. */
+    private static final Instant EARLIEST = Instant.parse("-4713-11-24T00:00:00Z");
+    private static final Instant LATEST = Instant.parse("+294276-12-31T23:59:59.999999Z");
 
     private final PreparedStatement statement;
     private int last;
@@ -39,19 +42,19 @@ final class Parameters {
         statement.setBytes(++last, value);
     }
 
-    /** The driver sends a time that PostgreSQL cannot hold as {@code -infinity} or {@code infinity}. */
     void add(Instant value) throws SQLException {
-        statement.setObject(++last, atOffset(value));
+        statement.setObject(++last, value.atOffset(ZoneOffset.UTC));
     }
 
-    private static OffsetDateTime atOffset(Instant value) {
-        if (value.isBefore(LocalDateTime.MIN.toInstant(ZoneOffset.UTC))) {
-            return OffsetDateTime.MIN;
+    /** Adds a time to compare others with. One that PostgreSQL cannot hold becomes {@code -infinity} or {@code infinity}. */
+    void addBound(Instant value) throws SQLException {
+        if (value.isBefore(EARLIEST)) {
+            statement.setObject(++last, OffsetDateTime.MIN);
+        } else if (value.isAfter(LATEST)) {
+            statement.setObject(++last, OffsetDateTime.MAX);
+        } else {
+            add(value);
         }
-        if (value.isAfter(LocalDateTime.MAX.toInstant(ZoneOffset.UTC))) {
-            return OffsetDateTime.MAX;
-        }
-        return value.atOffset(ZoneOffset.UTC);
     }
 
     void addTexts(List<String> values) throws SQLException {

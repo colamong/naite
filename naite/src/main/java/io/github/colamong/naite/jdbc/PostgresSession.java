@@ -372,7 +372,7 @@ final class PostgresSession implements WriteSession {
     private static void addPrune(Parameters parameters, String bundle, Cutoff cutoff) throws SQLException {
         parameters.add(bundle);
         parameters.add(cutoff.count());
-        parameters.add(cutoff.since());
-        parameters.add(cutoff.since());
+        parameters.addBound(cutoff.since());
+        parameters.addBound(cutoff.since());
     }
 }

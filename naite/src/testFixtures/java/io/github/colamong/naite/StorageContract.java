@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** What every storage must do. */
@@ -302,14 +303,18 @@ public abstract class StorageContract {
     }
 
     /** The clock may be wrong, but both storages have to do the same then. */
-    @Test
-    void prunesAtTheEdgesOfTime() {
+    @ParameterizedTest
+    @CsvSource({
+        "-1000000000-01-01T00:00:00Z, 0", // Instant.MIN
+        "-10000-01-01T00:00:00Z, 0",
+        "+500000-01-01T00:00:00Z, 2",
+        "+1000000000-12-31T23:59:59Z, 2", // The last second of Instant.MAX.
+    })
+    void prunesAtTheEdgesOfTime(Instant now, int removed) {
         withVersions(3);
-        Naite first = newNaite().clock(Clock.fixed(Instant.MIN, ZoneOffset.UTC)).build();
-        Naite last = newNaite().clock(Clock.fixed(Instant.MAX, ZoneOffset.UTC)).build();
+        Naite naite = newNaite().clock(Clock.fixed(now, ZoneOffset.UTC)).build();
 
-        assertThat(first.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isZero();
-        assertThat(last.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isEqualTo(2);
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isEqualTo(removed);
     }
 
     @Test
