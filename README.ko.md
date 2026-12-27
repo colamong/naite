@@ -92,7 +92,7 @@ naite.save(bundle, latest.version(), draft);
 - `versions`는 최신 버전부터 보여 줍니다. 버전마다 `version()`, `createdAt()`, `author()`, `message()`가 있습니다. 나눠 읽을
   때는 `versions(bundle, from, limit)`을 씁니다.
 - 지워졌거나 없는 버전을 읽으면 `VersionNotFoundException`이 납니다. 묶음이 없을 때 `latest`는 빈 `Optional`을 돌려줍니다.
-- 내용이 같아도 저장하면 새 버전이 생기고, `keep-last` 개수에도 들어갑니다.
+- 내용이 같아도 저장하면 새 버전이 생기고, `max-versions`와 `min-versions` 개수에도 들어갑니다.
 - 자세한 설명은 Javadoc에 있습니다. [Naite.java](naite/src/main/java/io/github/colamong/naite/Naite.java)부터 보세요.
 
 ### 설정
@@ -100,8 +100,9 @@ naite.save(bundle, latest.version(), draft);
 | 이름 | 기본값 | |
 |---|---|---|
 | `naite.schema.create` | `true` | 시작할 때 없는 표를 만듭니다. Flyway나 Liquibase로 [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql)을 실행한다면 끄세요 |
-| `naite.retention.keep-last` | 없음 | 묶음마다 최근 버전을 이만큼 남깁니다 |
+| `naite.retention.max-versions` | 없음 | 묶음의 버전이 이 개수를 넘으면 오래된 것부터 지웁니다 |
 | `naite.retention.max-age` | 없음 | 새 버전으로 바뀐 지 이보다 오래된 버전을 지웁니다. 예: `90d`. 단위가 없으면 일로 셉니다 |
+| `naite.retention.min-versions` | 없음 | `max-age`가 지났어도 최근 버전을 이만큼 남깁니다 |
 | `naite.limits.document-size` | `16MB` | 새로 넣거나 고친 문서가 이보다 길면 저장과 비교를 거부합니다. 낮출 수만 있습니다 |
 | `naite.limits.bundle-size` | `64MB` | 묶음의 문서를 모두 합친 크기에 같은 제한을 겁니다. 낮출 수만 있습니다 |
 
@@ -112,22 +113,34 @@ naite.save(bundle, latest.version(), draft);
 이미 저장한 문서는 그대로 읽고 복원할 수 있습니다. Spring 없이 쓸 때는 빌더의 `maxDocumentBytes`와 `maxBundleBytes`를 부릅니다.
 한 사람이 요청을 너무 자주 보내는 것은 naite가 막지 않습니다.
 
-옛 버전은 저장할 때마다 같은 트랜잭션에서 지웁니다. 최신 버전은 항상 남습니다. **둘 다 설정하면 두 조건을 모두 지킨 버전만
-남습니다.** `max-age`보다 오래된 버전은 `keep-last` 개수 안에 있어도 지워집니다. Java에서는
-`Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`로 씁니다.
+#### 옛 버전을 언제 지울까요?
 
-기간은 새 버전으로 바뀐 때부터 셉니다. `keep-last` 없이 `90d`로 정하면 최근 90일 동안 한 번이라도 최신이었던 상태로 돌아갈 수
-있습니다. 1년 전에 저장한 문서를 오늘 고쳐도 직전 버전은 90일 동안 남습니다.
+| 원하는 것 | 설정 |
+|---|---|
+| 모두 남기기 | 아무것도 쓰지 않음 |
+| 최근 100개만 남기기 | `max-versions: 100` |
+| 90일이 지나면 지우기 | `max-age: 90d` |
+| 90일이 지나면 지우되, 되돌릴 수 있게 10개는 남기기 | `max-age: 90d`와 `min-versions: 10` |
 
-더는 저장하지 않는 묶음은 저절로 정리되지 않습니다. 가끔 직접 정리하세요.
+`max`가 붙은 둘은 지우는 기준입니다. `min-versions`는 `max-age`가 지울 버전을 남기는 기준이라 혼자 쓰면 아무 일도 하지
+않습니다. 최신 버전은 항상 남고, 개수에도 들어갑니다.
+
+예를 들어 1년 전에 만든 버전 12개가 있는 문서를 오늘 고쳤다고 합시다. `max-age: 90d`만 쓰면 12와 13이 남습니다. 12의 90일은
+13으로 바뀐 오늘부터 세기 때문입니다. `min-versions: 10`을 더하면 4부터 13까지 남습니다.
+
+Java에서는 `Retention.maxAge(Duration.ofDays(90)).andMinVersions(10)`으로 씁니다. 옛 버전은 저장할 때마다 같은 트랜잭션에서
+지웁니다. 더는 저장하지 않는 묶음은 저절로 정리되지 않습니다. 가끔 직접 정리하세요.
 `naite.bundles().forEach(name -> naite.prune(name, retention))`
+
+**개인정보처럼 기한 안에 꼭 지워야 하는 데이터라면 `min-versions`를 쓰지 말고** 위의 정리를 매일 실행하세요. 그래도 최신
+버전은 남으므로, 먼저 그 데이터를 뺀 내용을 저장해야 합니다.
 
 `@Transactional` 안에서는 그 트랜잭션에 참여합니다. 애플리케이션의 표와 새 버전이 함께 저장되거나 함께 취소됩니다.
 
 ### Spring 없이
 
 ```java
-Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.2.0
+Naite naite = Naite.jdbc(dataSource).retention(Retention.maxVersions(100)).build(); // io.github.colamong:naite:0.2.0
 Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // 호출한 쪽의 트랜잭션에 참여
 Naite fake = Naite.inMemory().build();          // 시험용
@@ -225,7 +238,7 @@ naite를 쓰겠느냐는 물음에는 하나가 쓰겠다고, 둘이 아직은 �
 - **SQL로 내용을 볼 수 없습니다.** 문서를 압축해 저장하므로 `psql`에는 바이트만 보입니다. naite로 읽어야 합니다.
 - **vacuum이 중요합니다.** 저장하면 최신 문서 행이 바뀌고 옛 행은 PostgreSQL이 나중에 정리합니다. autovacuum보다 훨씬 빠르게
   저장하면 공간을 몇 배 더 씁니다. 한 번도 정리하지 않은 크기도 결과 원본에 있습니다.
-- **시계.** 시계가 크게 앞선 서버가 한 번 저장하면 `max-age`가 그 뒤 버전을 늦게 지웁니다. `keep-last`를 함께 쓰세요.
+- **시계.** 시계가 크게 앞선 서버가 한 번 저장하면 `max-age`가 그 뒤 버전을 늦게 지웁니다. `max-versions`를 함께 쓰세요.
 - **네이티브 코드.** 압축에 [zstd-jni](https://github.com/luben/zstd-jni)를 쓰므로 이 라이브러리가 지원하는 환경이어야 합니다.
 - **이름은 남습니다.** 빈 묶음을 저장하고 버전 하나만 남기면 내용은 모두 지워지지만 묶음 이름은 남습니다. 묶음 이름에 개인정보를
   넣지 마세요.

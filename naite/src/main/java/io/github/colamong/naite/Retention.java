@@ -39,7 +39,7 @@ public sealed interface Retention permits RetentionLimits {
         return new RetentionLimits(OptionalInt.of(count), maxAge(), minVersions());
     }
 
-    /** Returns a copy that also removes versions replaced longer than {@code age} ago, however few there are. */
+    /** Returns a copy that also removes versions replaced longer than {@code age} ago. */
     default Retention andMaxAge(Duration age) {
         return new RetentionLimits(maxVersions(), maxAge(age).maxAge(), minVersions());
     }

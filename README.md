@@ -95,7 +95,7 @@ Good to know:
   `versions(bundle, from, limit)` reads one page.
 - Reading a version that was removed or never existed throws `VersionNotFoundException`. `latest` returns an empty `Optional`
   if there is no such bundle.
-- A save with the same content still makes a new version, which counts for `keep-last`.
+- A save with the same content still makes a new version, which counts for `max-versions` and `min-versions`.
 - The Javadoc has the details; start with [Naite.java](naite/src/main/java/io/github/colamong/naite/Naite.java).
 
 ### Settings
@@ -103,8 +103,9 @@ Good to know:
 | Property | Default | |
 |---|---|---|
 | `naite.schema.create` | `true` | Creates missing tables at startup. Turn it off if Flyway or Liquibase runs [schema.sql](naite/src/main/resources/io/github/colamong/naite/postgresql/schema.sql) |
-| `naite.retention.keep-last` | none | Keeps this many of the newest versions of a bundle |
+| `naite.retention.max-versions` | none | Removes versions of a bundle beyond this many |
 | `naite.retention.max-age` | none | Removes versions that were replaced longer ago than this, for example `90d`. A number without a unit counts days |
+| `naite.retention.min-versions` | none | Keeps this many of the newest versions even if `max-age` has passed |
 | `naite.limits.document-size` | `16MB` | Refuses to save or compare a new or changed document that is longer. Can only be lowered |
 | `naite.limits.bundle-size` | `64MB` | The same for all documents of a bundle together. Can only be lowered |
 
@@ -115,15 +116,28 @@ The limits apply to what `after` changes. If `before` comes from outside too, ch
 What you have saved already stays readable and can be restored. Without Spring, call `maxDocumentBytes` and `maxBundleBytes`
 on the builder. naite does not limit how often someone may call you.
 
-Retention runs after each save, in the same transaction. The latest version always stays. **With both settings, a version has
-to meet both to stay:** `keep-last` does not protect versions older than `max-age`. In Java, that is
-`Retention.keepLast(100).andMaxAge(Duration.ofDays(90))`.
+#### When should old versions go?
 
-The age of a version counts from the save that replaced it. With `90d` and no `keep-last`, you can go back to every state
-that was the latest at some time in the last 90 days, even if it had been saved a year before.
+| You want to | Set |
+|---|---|
+| Keep everything | nothing |
+| Keep the newest 100 versions | `max-versions: 100` |
+| Remove versions after 90 days | `max-age: 90d` |
+| Remove versions after 90 days, but always have 10 to go back to | `max-age: 90d` and `min-versions: 10` |
 
-Bundles that nobody saves any more are not cleaned up by themselves. Do that from time to time:
+The two `max` settings remove versions. `min-versions` protects them from `max-age`, and does nothing on its own. The latest
+version always stays and counts as one of them.
+
+An example: a document has 12 versions, all a year old, and you change it today. With `max-age: 90d`, versions 12 and 13
+stay. Version 12 stays because its 90 days start today, when version 13 replaced it. With `min-versions: 10` as well, versions
+4 to 13 stay.
+
+In Java, that is `Retention.maxAge(Duration.ofDays(90)).andMinVersions(10)`. Old versions are removed after each save, in the
+same transaction. Bundles that nobody saves any more are not cleaned up by themselves. Do that from time to time:
 `naite.bundles().forEach(name -> naite.prune(name, retention))`.
+
+**If data has to be gone by a deadline, such as personal data, do not set `min-versions`,** and run that line every day. The
+latest version stays even then: save the bundle without the data first.
 
 Inside `@Transactional`, naite takes part in your transaction, so your own tables and the new version are saved together or
 not at all.
@@ -131,7 +145,7 @@ not at all.
 ### Without Spring
 
 ```java
-Naite naite = Naite.jdbc(dataSource).retention(Retention.keepLast(100)).build(); // io.github.colamong:naite:0.2.0
+Naite naite = Naite.jdbc(dataSource).retention(Retention.maxVersions(100)).build(); // io.github.colamong:naite:0.2.0
 Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // takes part in your transaction
 Naite fake = Naite.inMemory().build();          // for tests
@@ -231,7 +245,7 @@ helps.
 - **Not readable in SQL.** Documents are stored compressed, so `psql` shows bytes. Use naite to read them.
 - **Vacuum matters.** A save replaces the latest documents, and PostgreSQL reclaims the old rows later. A bundle that is saved
   much faster than autovacuum runs takes several times more space; the raw results include sizes without any vacuum.
-- **Clocks.** If a server with a clock far ahead saves once, `max-age` removes the versions after it late. Use `keep-last` too.
+- **Clocks.** If a server with a clock far ahead saves once, `max-age` removes the versions after it late. Use `max-versions` too.
 - **Native code.** Compression uses [zstd-jni](https://github.com/luben/zstd-jni), which has to support your platform.
 - **Names stay.** Saving an empty bundle and pruning to one version removes all content, but the name of the bundle remains.
   Keep personal data out of bundle names.

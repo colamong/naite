@@ -9,6 +9,12 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   16 MiB and 64 MiB. They apply to saving and comparing. What is stored already stays usable.
 - **Breaking:** `BundleDiff` has no `before()` and `after()` any more. They repeated the versions that you had passed to
   `Naite.diff`. If you made one yourself, write `new BundleDiff(changes)` instead of `new BundleDiff(1, 2, changes)`.
+- **Breaking:** `keep-last` is called `max-versions`: `Retention.maxVersions(100)` instead of `Retention.keepLast(100)`,
+  `andMaxVersions` instead of `andKeepLast`, and `naite.retention.max-versions` instead of `naite.retention.keep-last`. It
+  does the same as before. The application does not start while the old property is set. `Retention` also has `maxVersions()`
+  and `maxAge()` instead of `count()` and `age()`.
+- `min-versions`, or `andMinVersions(10)`, keeps the newest versions even if `max-age` has passed, so that you can still go
+  back several versions in a document that had been left alone for long. It is off unless you set it.
 - **Retention by age keeps more.** The age of a version now counts from the save that replaced it, not from its own save. Before,
   changing a document that had been left alone for longer than the age removed the version you had just replaced, so you could
   not go back. Old versions stay longer than before, by the time that they were the latest.
@@ -28,12 +34,12 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
   renaming 20,000 small documents.
 - **Breaking, for storages of your own:** the function that `write` gets returns the `HeadUpdate`, and `WriteSession.apply` is
   gone. So a storage writes only after everything has worked. `HeadUpdate` has `added` and `changed` instead of `upserts`,
-  and it carries the `Cutoff`: naite has turned the `Retention` into a count and a time already. `prune` gets a `Cutoff` too,
+  and it carries the `Cutoff`: naite has turned the `Retention` into two counts and a time already. `prune` gets a `Cutoff` too,
   and `bundles` has to be implemented.
 - Comparing large documents that differ a lot takes milliseconds instead of seconds: 10 ms instead of 2.3 s for 20,000 lines
   in another order. Where two documents differ in very many places, more lines than necessary may count as changed.
-- **Breaking:** the constructor of `NaiteProperties` in the starter takes the limits too. This only
-  matters if you call it yourself.
+- **Breaking:** the constructors of `NaiteProperties` and `NaiteProperties.Retention` in the starter take the new settings
+  too. This only matters if you call them yourself.
 - naite no longer depends on `java-diff-utils`.
 
 The tables and the format are the same as in 0.1.0.
