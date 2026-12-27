@@ -18,6 +18,6 @@ sql="$(find "$root/quickstart/src" -name '*.sql' | wc -l | tr -d ' ')"
 echo "lines: $lines, dependencies: $dependencies, SQL files: $sql"
 [ "$lines" -le 10 ] && [ "$dependencies" -eq 1 ] && [ "$sql" -eq 0 ]
 
-"$root/gradlew" -p "$root/quickstart" -q --refresh-dependencies \
+"$root/gradlew" -p "$root/quickstart" -q \
   -PspringBoot="$boot" -PnaiteRepository="$repository" -PnaiteVersion="$version" bootRun
 echo "quickstart works with Spring Boot $boot"
