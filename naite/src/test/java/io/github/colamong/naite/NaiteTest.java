@@ -47,6 +47,7 @@ class NaiteTest {
 
         assertThat(naite.read("b", 1).documents()).containsOnlyKeys(key);
         assertThat(naite.diff("b", 1, 2).changes()).containsExactly(Map.entry(key, new DocumentChange.Removed("1")));
+        assertThat(naite.diff("b", 2, 1).changes()).containsExactly(Map.entry(key, new DocumentChange.Added("1")));
     }
 
     private BundleStorage countingLoads(BundleStorage storage) {
