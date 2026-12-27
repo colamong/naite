@@ -16,7 +16,7 @@ public abstract sealed class NaiteException extends RuntimeException
         this.bundle = bundle;
     }
 
-    /** The name of the bundle that this is about, or empty if it is about the whole database. */
+    /** The name of the bundle that this is about, or empty if it is not about a single one. */
     public Optional<String> bundle() {
         return Optional.ofNullable(bundle);
     }

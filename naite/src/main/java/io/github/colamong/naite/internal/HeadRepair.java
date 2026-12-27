@@ -26,8 +26,8 @@ public final class HeadRepair {
 
     private HeadRepair() {}
 
-    /** Saves {@code edit}, which must name the whole bundle, as a new version and returns the version. */
-    public static long save(
+    /** Returns the changes that save {@code edit}, which must name the whole bundle, as a new version. */
+    public static HeadUpdate save(
             WriteSession session, Edit edit, Commit commit, Optional<Cutoff> cutoff, Instant now) {
         Limits.bundleSize(edit.puts().values().stream().mapToLong(raw -> raw.length).sum());
         Head head = session.head();
@@ -68,8 +68,7 @@ public final class HeadRepair {
                 nextDocId,
                 0,
                 0);
-        session.apply(new HeadUpdate(next, added, List.of(), oldIds, Optional.of(superseded)), cutoff);
-        return next.version();
+        return new HeadUpdate(next, added, List.of(), oldIds, Optional.of(superseded), cutoff);
     }
 
     /** The payload has no negative numbers. A damaged one becomes another one that is as wrong. */

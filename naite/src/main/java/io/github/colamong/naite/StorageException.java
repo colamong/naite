@@ -8,4 +8,9 @@ public final class StorageException extends NaiteException {
     public StorageException(String message, Throwable cause) {
         super(null, message, cause);
     }
+
+    /** A failure that is about one bundle. */
+    public StorageException(String bundle, String message, Throwable cause) {
+        super(bundle, "bundle '" + bundle + "': " + message, cause);
+    }
 }

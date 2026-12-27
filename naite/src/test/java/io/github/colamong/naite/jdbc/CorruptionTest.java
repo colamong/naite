@@ -9,6 +9,7 @@ import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.NewerFormatException;
 import io.github.colamong.naite.TestDatabase;
+import io.github.colamong.naite.VersionNotFoundException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -237,6 +238,22 @@ class CorruptionTest {
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 2));
         assertThat(naite.save(bundle, 3, Map.of("a", "four"))).isEqualTo(4);
         assertThat(naite.read(bundle, 3).documents()).isEqualTo(state);
+    }
+
+    /** Pruning removes only the oldest versions, so a version between others can only be lost. */
+    @Test
+    void doesNotMistakeALostVersionForAPrunedOne() throws SQLException {
+        String bundle = "lost-row";
+        for (int version = 0; version < 4; version++) {
+            naite.save(bundle, version, Map.of("a", "text " + version));
+        }
+        update(bundle, "DELETE FROM naite_history WHERE version = 1 AND bundle_id = ?");
+        update(bundle, "DELETE FROM naite_history WHERE version = 3 AND bundle_id = ?");
+
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.read(bundle, 3));
+        for (long missing : new long[] {1, 5}) {
+            assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.read(bundle, missing));
+        }
     }
 
     /** Damage must not cost more than the versions that need the damaged row. */

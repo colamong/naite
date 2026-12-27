@@ -10,10 +10,12 @@ import java.util.Optional;
  * @param changed documents that keep their number and key
  * @param removals numbers of the documents that are gone
  * @param superseded the version that was the latest until now; empty for the first version
+ * @param cutoff which versions to remove afterwards, as {@link BundleStorage#prune} does; empty for none
  */
 public record HeadUpdate(
         Head head,
         List<HeadContent> added,
         List<HeadContent> changed,
         List<Integer> removals,
-        Optional<HistoryRow> superseded) {}
+        Optional<HistoryRow> superseded,
+        Optional<Cutoff> cutoff) {}

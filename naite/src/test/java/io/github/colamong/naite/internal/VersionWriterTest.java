@@ -189,9 +189,7 @@ class VersionWriterTest {
             Head head = session.head();
             HeadContent changed = change.apply(victim);
             List<Integer> replaced = changed.doc().id() == victim.doc().id() ? List.of() : List.of(victim.doc().id());
-            HeadUpdate update = new HeadUpdate(head, List.of(), List.of(changed), replaced, Optional.empty());
-            session.apply(update, Optional.empty());
-            return null;
+            return new HeadUpdate(head, List.of(), List.of(changed), replaced, Optional.empty(), Optional.empty());
         });
     }
 

@@ -14,7 +14,7 @@ public final class Expiry {
 
     public static Cutoff cutoff(Retention retention, Instant now) {
         return new Cutoff(
-                retention.count().orElse(Integer.MAX_VALUE),
+                retention.count().isPresent() ? retention.count().getAsInt() : Long.MAX_VALUE,
                 retention.age().map(age -> before(now, age)).orElse(Instant.MIN));
     }
 

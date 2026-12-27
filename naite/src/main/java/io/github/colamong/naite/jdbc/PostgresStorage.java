@@ -1,6 +1,7 @@
 package io.github.colamong.naite.jdbc;
 
 import io.github.colamong.naite.Commit;
+import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
@@ -10,6 +11,7 @@ import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
+import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
 import io.github.colamong.naite.spi.WriteSession;
@@ -61,7 +63,8 @@ public final class PostgresStorage implements BundleStorage {
                 SELECT * FROM naite_bundle
                  WHERE name = ?
                    AND (head_version = ?
-                        OR EXISTS (SELECT FROM naite_history WHERE bundle_id = naite_bundle.id AND version = ?))
+                        OR head_version > ?
+                           AND EXISTS (SELECT FROM naite_history WHERE bundle_id = naite_bundle.id AND version <= ?))
             ), keyframe AS MATERIALIZED (
                 SELECT version FROM naite_history
                  WHERE bundle_id = (SELECT id FROM bundle) AND version >= ? AND keyframe
@@ -112,27 +115,33 @@ public final class PostgresStorage implements BundleStorage {
     }
 
     @Override
-    public <R> R write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, R> work) {
+    public void write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, HeadUpdate> work) {
         try {
-            return transactions.write(connection -> {
-                if (expectedVersion == 0) {
-                    return work.apply(PostgresSession.create(connection, bundle, transactions.commits()));
-                }
-                PostgresSession session;
-                try {
-                    session = PostgresSession.lock(connection, bundle, hint, transactions.commits())
-                            .orElseThrow(() -> new VersionConflictException(bundle, expectedVersion, 0));
-                } catch (SQLException e) {
-                    throw conflictOr(e, bundle, expectedVersion);
-                }
-                if (session.head().version() != expectedVersion) {
-                    throw new VersionConflictException(bundle, expectedVersion, session.head().version());
-                }
-                return work.apply(session);
+            transactions.write(connection -> {
+                PostgresSession session = expectedVersion == 0
+                        ? PostgresSession.create(connection, bundle)
+                        : lock(connection, bundle, expectedVersion, hint);
+                session.apply(work.apply(session), transactions.commits());
+                return null;
             });
         } catch (SQLException e) {
-            throw new StorageException("cannot save the bundle", e);
+            throw new StorageException(bundle, "cannot save the bundle", e);
         }
+    }
+
+    private static PostgresSession lock(
+            Connection connection, String bundle, long expectedVersion, ContentHint hint) throws SQLException {
+        PostgresSession session;
+        try {
+            session = PostgresSession.lock(connection, bundle, hint)
+                    .orElseThrow(() -> new VersionConflictException(bundle, expectedVersion, 0));
+        } catch (SQLException e) {
+            throw conflictOr(e, bundle, expectedVersion);
+        }
+        if (session.head().version() != expectedVersion) {
+            throw new VersionConflictException(bundle, expectedVersion, session.head().version());
+        }
+        return session;
     }
 
     /** At REPEATABLE READ the database refuses to touch a bundle row that changed after the snapshot. */
@@ -152,7 +161,7 @@ public final class PostgresStorage implements BundleStorage {
                     Parameters parameters = new Parameters(statement);
                     parameters.add(bundle);
                     if (version.isPresent()) {
-                        for (int i = 0; i < 4; i++) {
+                        for (int i = 0; i < 5; i++) {
                             parameters.add(version.getAsLong());
                         }
                     }
@@ -162,7 +171,7 @@ public final class PostgresStorage implements BundleStorage {
                 }
             });
         } catch (SQLException e) {
-            throw new StorageException("cannot read the bundle", e);
+            throw new StorageException(bundle, "cannot read the bundle", e);
         }
     }
 
@@ -205,7 +214,8 @@ public final class PostgresStorage implements BundleStorage {
         rows.sort(Comparator.comparingLong(HistoryRow::version).reversed());
         long oldest = rows.isEmpty() ? head.version() : rows.getLast().version();
         if (version.isPresent() && version.getAsLong() != oldest) {
-            return Optional.empty();
+            // An older one is still there, and pruning would have removed that one first.
+            throw new CorruptedVersionException("version " + version.getAsLong() + " is missing from the history");
         }
         return Optional.of(new StoredVersion(head, headDocs, rows));
     }
@@ -236,7 +246,7 @@ public final class PostgresStorage implements BundleStorage {
                 }
             });
         } catch (SQLException e) {
-            throw new StorageException("cannot list the versions", e);
+            throw new StorageException(bundle, "cannot list the versions", e);
         }
     }
 
@@ -267,7 +277,7 @@ public final class PostgresStorage implements BundleStorage {
             return transactions.write(connection ->
                     PostgresSession.prune(connection, bundle, cutoff, transactions.commits()));
         } catch (SQLException e) {
-            throw new StorageException("cannot prune the bundle", e);
+            throw new StorageException(bundle, "cannot prune the bundle", e);
         }
     }
 

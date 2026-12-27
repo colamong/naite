@@ -227,7 +227,7 @@ helps.
   may be unreadable too, and a `save` that has to read the document fails with `CorruptedVersionException`.
   `naite.repair(bundle, version, documents, commit)` then saves the content you give it as a new version. The damaged one
   moves to the history like any other, retention included, but its text does not come back. The exception names the bundle in
-  `bundle()`. A `NewerFormatException` is not damage: a newer naite saved that version. Upgrade instead of repairing.
+  `bundle()`. A `NewerFormatException` is most likely not damage: a newer naite saved that version. Upgrade instead of repairing.
 - **Not readable in SQL.** Documents are stored compressed, so `psql` shows bytes. Use naite to read them.
 - **Vacuum matters.** A save replaces the latest documents, and PostgreSQL reclaims the old rows later. A bundle that is saved
   much faster than autovacuum runs takes several times more space; the raw results include sizes without any vacuum.

@@ -301,6 +301,17 @@ public abstract class StorageContract {
         assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofSeconds(Long.MAX_VALUE)))).isZero();
     }
 
+    /** The clock may be wrong, but both storages have to do the same then. */
+    @Test
+    void prunesAtTheEdgesOfTime() {
+        withVersions(3);
+        Naite first = newNaite().clock(Clock.fixed(Instant.MIN, ZoneOffset.UTC)).build();
+        Naite last = newNaite().clock(Clock.fixed(Instant.MAX, ZoneOffset.UTC)).build();
+
+        assertThat(first.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isZero();
+        assertThat(last.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isEqualTo(2);
+    }
+
     @Test
     void countsWithoutLookingAtTheTime() {
         Clock antiquity = Clock.fixed(Instant.parse("-0043-03-15T12:00:00Z"), ZoneOffset.UTC);

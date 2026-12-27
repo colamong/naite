@@ -1,8 +1,9 @@
 package io.github.colamong.naite;
 
 /**
- * A newer version of naite saved this, in a format that this version does not know. Upgrade naite. The version is most
- * likely not damaged, so do not call {@link Naite#repair}; only if no newer naite ever used the database, it is.
+ * The version is stored in a format with a higher number than this naite knows, most likely because a newer naite saved
+ * it. Upgrade naite, and do not call {@link Naite#repair}. Damage to the one byte that holds the number looks the same. So
+ * if no newer naite ever used the database, the version is damaged.
  */
 public final class NewerFormatException extends NaiteException {
 

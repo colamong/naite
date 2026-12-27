@@ -39,10 +39,19 @@ final class Parameters {
         statement.setBytes(++last, value);
     }
 
-    /** The driver sends a time that is too early for PostgreSQL as {@code -infinity}. */
+    /** The driver sends a time that PostgreSQL cannot hold as {@code -infinity} or {@code infinity}. */
     void add(Instant value) throws SQLException {
-        boolean tooEarly = value.isBefore(LocalDateTime.MIN.toInstant(ZoneOffset.UTC)); // Then even Java cannot convert it.
-        statement.setObject(++last, tooEarly ? OffsetDateTime.MIN : value.atOffset(ZoneOffset.UTC));
+        statement.setObject(++last, atOffset(value));
+    }
+
+    private static OffsetDateTime atOffset(Instant value) {
+        if (value.isBefore(LocalDateTime.MIN.toInstant(ZoneOffset.UTC))) {
+            return OffsetDateTime.MIN;
+        }
+        if (value.isAfter(LocalDateTime.MAX.toInstant(ZoneOffset.UTC))) {
+            return OffsetDateTime.MAX;
+        }
+        return value.atOffset(ZoneOffset.UTC);
     }
 
     void addTexts(List<String> values) throws SQLException {

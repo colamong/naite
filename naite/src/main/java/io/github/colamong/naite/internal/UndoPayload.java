@@ -73,7 +73,7 @@ public final class UndoPayload {
         Reader in = new Reader(ByteBuffer.wrap(payload));
         byte format = in.readByte();
         if (format > FORMAT) {
-            throw new NewerFormatException("saved by a newer version of naite in format " + format + "; upgrade naite");
+            throw new NewerFormatException("stored in format " + format + ", which only a newer naite can read; upgrade naite");
         }
         if (format != FORMAT) {
             throw new CorruptedVersionException("unknown payload format " + format);

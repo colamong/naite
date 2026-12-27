@@ -132,10 +132,11 @@ public final class Naite {
             throw new IllegalArgumentException("a bundle without versions cannot be repaired");
         }
         Edit edit = Edit.replace(encode(state));
-        return named(bundle, () -> storage.write(bundle, expectedVersion, edit.hint(), session -> {
+        storage.write(bundle, expectedVersion, edit.hint(), session -> {
             Instant now = clock.instant();
             return HeadRepair.save(session, edit, commit, cutoff(now), now);
-        }));
+        });
+        return expectedVersion + 1;
     }
 
     /** Reads the latest version, or nothing if the bundle does not exist. */
@@ -284,10 +285,13 @@ public final class Naite {
         if (expectedVersion < 0) {
             throw new IllegalArgumentException("expected version must not be negative");
         }
-        return named(bundle, () -> storage.write(bundle, expectedVersion, edit.hint(), session -> {
-            Instant now = clock.instant();
-            return VersionWriter.save(session, edit, limits, commit, cutoff(now), now);
-        }));
+        return named(bundle, () -> {
+            storage.write(bundle, expectedVersion, edit.hint(), session -> {
+                Instant now = clock.instant();
+                return VersionWriter.save(session, edit, limits, commit, cutoff(now), now);
+            });
+            return expectedVersion + 1;
+        });
     }
 
     /** Adds the name of the bundle to failures that are found where only its rows are known. */

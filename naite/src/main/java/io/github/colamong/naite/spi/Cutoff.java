@@ -9,7 +9,7 @@ import java.time.Instant;
  * <p>A version is replaced when the next one is saved, which is {@code createdAt} of the next one. Versions and times grow
  * together, so the versions to remove are always the oldest ones.
  *
- * @param count how many of the newest versions may stay, counting the latest; {@link Integer#MAX_VALUE} for no limit
+ * @param count how many of the newest versions may stay, counting the latest; {@link Long#MAX_VALUE} for no limit
  * @param since in microseconds, like the times of the versions; {@link Instant#MIN} for no limit
  */
-public record Cutoff(int count, Instant since) {}
+public record Cutoff(long count, Instant since) {}

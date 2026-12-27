@@ -14,6 +14,7 @@ import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.TestDatabase;
 import io.github.colamong.naite.VersionConflictException;
+import io.github.colamong.naite.VersionInfo;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -106,6 +107,21 @@ class PostgresTransactionTest {
         }
         assertThatIllegalArgumentException().isThrownBy(() -> naite.on(null));
         assertThat(naite.versions(bundle)).hasSize(1);
+    }
+
+    /** The commit travels with the write, so refusing after the answer would be too late. */
+    @Test
+    void changesNothingWhenItRefusesAConnectionOfItsOwn() {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        naite.save(bundle, 1, Map.of("a", "2"));
+        HikariConfig config = new HikariConfig();
+        DATABASE.dataSource().copyStateTo(config);
+        config.setTransactionIsolation("TRANSACTION_SERIALIZABLE");
+        try (HikariDataSource serializable = new HikariDataSource(config)) {
+            assertRefusesToWrite(Naite.jdbc(serializable).build());
+        }
+        assertThat(naite.versions(bundle)).hasSize(2);
+        assertThat(naite.latest(bundle + "-new")).isEmpty();
     }
 
     private void assertRefusesToWrite(Naite naite) {
@@ -237,19 +253,46 @@ class PostgresTransactionTest {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
         Naite naite = Naite.jdbc(DATABASE.dataSource()).clock(clock).build();
         naite.save(bundle, 0, Map.of("a", "1"));
-        clock.advance(Duration.ofDays(10));
         naite.save(bundle, 1, Map.of("a", "2"));
+        clock.advance(Duration.ofDays(10));
+        naite.save(bundle, 2, Map.of("a", "3"));
+        clock.advance(Duration.ofDays(10));
         try (ExecutorService other = Executors.newSingleThreadExecutor();
                 Connection connection = transaction(Connection.TRANSACTION_READ_COMMITTED)) {
-            naite.on(connection).save(bundle, 2, Map.of("a", "3"));
+            naite.on(connection).save(bundle, 3, Map.of("a", "4"));
             Future<Integer> pruned = other.submit(() -> naite.prune(bundle, Retention.maxAge(Duration.ofDays(1))));
             while (!someoneWaitsForTheBundle()) {
                 Thread.sleep(1);
             }
             connection.commit();
-            assertThat(pruned.get()).isZero(); // Version 1 was the latest until just now.
+            assertThat(pruned.get()).isEqualTo(2);
         }
-        assertThat(naite.versions(bundle)).hasSize(3);
+        // Version 3 was the latest until just now.
+        assertThat(naite.versions(bundle)).extracting(VersionInfo::version).containsExactly(4L, 3L);
+    }
+
+    /** Otherwise the caller would see a conflict and try again, without a chance to succeed. */
+    @Test
+    void refusesSerializableWhateverTheBundleLooksLike() throws SQLException {
+        try (Connection connection = transaction(Connection.TRANSACTION_SERIALIZABLE)) {
+            Naite joined = naite.on(connection);
+            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.keepLast(1)));
+            assertThatIllegalStateException().isThrownBy(() -> joined.save(bundle, 1, Map.of()));
+
+            naite.save(bundle, 0, Map.of("a", "1"));
+            assertThatIllegalStateException().isThrownBy(() -> joined.save(bundle, 1, Map.of()));
+            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.keepLast(1)));
+            connection.rollback();
+        }
+        try (Connection connection = transaction(Connection.TRANSACTION_SERIALIZABLE)) {
+            Naite joined = naite.on(connection);
+            assertThat(joined.latest(bundle)).isPresent(); // The snapshot starts here.
+            naite.save(bundle, 1, Map.of("a", "2"));
+            assertThatIllegalStateException().isThrownBy(() -> joined.prune(bundle, Retention.keepLast(1)));
+            assertThatIllegalStateException().isThrownBy(() -> joined.save(bundle, 1, Map.of()));
+            connection.rollback();
+        }
+        assertThat(naite.versions(bundle)).hasSize(2);
     }
 
     private static boolean someoneWaitsForTheBundle() throws SQLException {
@@ -388,7 +431,8 @@ class PostgresTransactionTest {
             Naite naite = Naite.jdbc(elsewhere).build();
             assertThatExceptionOfType(StorageException.class)
                     .isThrownBy(() -> naite.latest(bundle))
-                    .withCauseInstanceOf(SQLException.class);
+                    .withCauseInstanceOf(SQLException.class)
+                    .satisfies(e -> assertThat(e.bundle()).hasValue(bundle));
             assertThatExceptionOfType(StorageException.class)
                     .isThrownBy(() -> naite.save(bundle, 0, Map.of()))
                     .withCauseInstanceOf(SQLException.class);

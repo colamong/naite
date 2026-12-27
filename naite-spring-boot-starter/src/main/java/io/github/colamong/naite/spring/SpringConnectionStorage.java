@@ -6,6 +6,7 @@ import io.github.colamong.naite.jdbc.PostgresStorage;
 import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Cutoff;
+import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.StoredVersion;
 import io.github.colamong.naite.spi.WriteSession;
 import java.sql.Connection;
@@ -57,8 +58,11 @@ final class SpringConnectionStorage implements BundleStorage {
     }
 
     @Override
-    public <R> R write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, R> work) {
-        return call(joined -> joined.write(bundle, expectedVersion, hint, work));
+    public void write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, HeadUpdate> work) {
+        call(joined -> {
+            joined.write(bundle, expectedVersion, hint, work);
+            return null;
+        });
     }
 
     @Override

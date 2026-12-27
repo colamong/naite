@@ -46,8 +46,8 @@ public final class VersionWriter {
         }
     }
 
-    /** Saves {@code edit} as a new version, removes the versions beyond {@code cutoff}, and returns the version. */
-    public static long save(
+    /** Returns the changes that save {@code edit} as a new version and remove the versions beyond {@code cutoff}. */
+    public static HeadUpdate save(
             WriteSession session,
             Edit edit,
             SizeLimits limits,
@@ -74,7 +74,7 @@ public final class VersionWriter {
         return edit.removals();
     }
 
-    private long save(
+    private HeadUpdate save(
             Edit edit, SizeLimits limits, Commit commit, Optional<Cutoff> cutoff, Instant now) {
         Set<String> removals = removals(edit);
         Map<String, byte[]> hashes = new HashMap<>();
@@ -130,8 +130,7 @@ public final class VersionWriter {
                 delta ? head.undoCount() + 1 : 0,
                 delta ? head.undoBytes() + superseded.orElseThrow().payload().length : 0);
         List<Integer> removedIds = removals.stream().map(key -> docs.get(key).id()).toList();
-        session.apply(new HeadUpdate(next, added, changed, removedIds, superseded), cutoff);
-        return next.version();
+        return new HeadUpdate(next, added, changed, removedIds, superseded, cutoff);
     }
 
     /** A new version built on damaged keys or hashes would get a hash of its own and look right. */

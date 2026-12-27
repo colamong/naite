@@ -15,7 +15,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -26,12 +25,15 @@ import java.util.Optional;
 /** One write. The bundle row is locked, or does not exist yet. */
 final class PostgresSession implements WriteSession {
 
+    /** Always one row, so that a refused isolation level shows even if there is no bundle. Then nothing is locked. */
     private static final String LOCK = """
-            SELECT id, head_version, head_created_at, head_hash, head_author, head_message, next_doc_id,
-                   undo_count, undo_bytes, current_setting('transaction_isolation') = 'serializable' AS refused
-              FROM naite_bundle
-             WHERE name = ?
-               FOR UPDATE""";
+            WITH bundle AS (
+                SELECT * FROM naite_bundle
+                 WHERE name = ? AND current_setting('transaction_isolation') <> 'serializable'
+                   FOR UPDATE
+            )
+            SELECT bundle.*, current_setting('transaction_isolation') = 'serializable' AS refused
+              FROM (VALUES (1)) AS one LEFT JOIN bundle ON true""";
 
     /**
      * The latest documents, with the content of those that will be replaced.
@@ -124,23 +126,20 @@ final class PostgresSession implements WriteSession {
 
     private final Connection connection;
     private final String bundle;
-    private final boolean commits;
     private Long id;
     private Head head = Head.NEW;
     private final List<HeadDoc> docs = new ArrayList<>();
     /** The content that came with the lock, by document id. */
     private final Map<Integer, byte[]> hinted = new HashMap<>();
 
-    /** @param commits whether the last statement ends the transaction */
-    private PostgresSession(Connection connection, String bundle, boolean commits) {
+    private PostgresSession(Connection connection, String bundle) {
         this.connection = connection;
         this.bundle = bundle;
-        this.commits = commits;
     }
 
     /** Starts a bundle. It is inserted by {@link #apply}, which fails if someone else was faster. */
-    static PostgresSession create(Connection connection, String bundle, boolean commits) {
-        return new PostgresSession(connection, bundle, commits);
+    static PostgresSession create(Connection connection, String bundle) {
+        return new PostgresSession(connection, bundle);
     }
 
     /**
@@ -156,9 +155,8 @@ final class PostgresSession implements WriteSession {
             addPrune(parameters, bundle, cutoff);
             statement.execute();
             try (ResultSet result = statement.getResultSet()) {
-                if (result.next()) {
-                    refuseSerializable(result);
-                }
+                result.next();
+                refuseSerializable(result);
             }
             statement.getMoreResults();
             return statement.getUpdateCount();
@@ -166,9 +164,8 @@ final class PostgresSession implements WriteSession {
     }
 
     /** Waits for other writers and returns nothing if the bundle does not exist. */
-    static Optional<PostgresSession> lock(Connection connection, String bundle, ContentHint hint, boolean commits)
-            throws SQLException {
-        PostgresSession session = new PostgresSession(connection, bundle, commits);
+    static Optional<PostgresSession> lock(Connection connection, String bundle, ContentHint hint) throws SQLException {
+        PostgresSession session = new PostgresSession(connection, bundle);
         boolean usesHint = hint.hashes().size() <= MAX_HINTS;
         Map<String, byte[]> hashes = usesHint ? hint.hashes() : Map.of();
         List<String> keys = List.copyOf(hashes.keySet());
@@ -194,11 +191,12 @@ final class PostgresSession implements WriteSession {
     }
 
     private boolean readHead(ResultSet result) throws SQLException {
-        if (!result.next()) {
+        result.next();
+        refuseSerializable(result);
+        id = result.getObject("id", Long.class);
+        if (id == null) {
             return false;
         }
-        refuseSerializable(result);
-        id = result.getLong("id");
         head = new Head(
                 result.getLong("head_version"),
                 PostgresStorage.instant(result, "head_created_at"),
@@ -262,24 +260,24 @@ final class PostgresSession implements WriteSession {
             }
             return contents;
         } catch (SQLException e) {
-            throw new StorageException("cannot read the latest documents", e);
+            throw new StorageException(bundle, "cannot read the latest documents", e);
         }
     }
 
-    @Override
-    public void apply(HeadUpdate update, Optional<Cutoff> cutoff) {
-        try {
-            if (id == null) {
-                createBundle(update); // Its only version is the latest, so there is nothing to prune.
-            } else {
-                replaceHead(update, cutoff);
-            }
-        } catch (SQLException e) {
-            throw new StorageException("cannot write the new version", e);
+    /**
+     * Writes the new version, then prunes.
+     *
+     * @param commits whether the last statement ends the transaction
+     */
+    void apply(HeadUpdate update, boolean commits) throws SQLException {
+        if (id == null) {
+            createBundle(update, commits); // Its only version is the latest, so there is nothing to prune.
+        } else {
+            replaceHead(update, commits);
         }
     }
 
-    private void createBundle(HeadUpdate update) throws SQLException {
+    private void createBundle(HeadUpdate update, boolean commits) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(CREATE_BUNDLE + (commits ? COMMIT : ""))) {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
@@ -310,7 +308,8 @@ final class PostgresSession implements WriteSession {
     }
 
     /** Sends the new version, the pruning and the commit together. If one of them fails, none takes effect. */
-    private void replaceHead(HeadUpdate update, Optional<Cutoff> cutoff) throws SQLException {
+    private void replaceHead(HeadUpdate update, boolean commits) throws SQLException {
+        Optional<Cutoff> cutoff = update.cutoff();
         String sql = REPLACE_HEAD + (cutoff.isPresent() ? ";" + PRUNE : "") + (commits ? COMMIT : "");
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             Parameters parameters = new Parameters(statement);

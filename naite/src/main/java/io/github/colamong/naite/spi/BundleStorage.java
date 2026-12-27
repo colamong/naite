@@ -12,14 +12,15 @@ import java.util.function.Function;
 public interface BundleStorage {
 
     /**
-     * Runs {@code work} while no one else can write the bundle, and makes its changes visible all at once.
+     * Runs {@code work} while no one else can write the bundle, and then makes the changes it returns visible all at once.
      * If {@code work} throws, nothing changes.
      *
      * @param expectedVersion the version the bundle must be at, or 0 if it must not exist
      * @param hint what {@code work} is about to replace
+     * @param work returns what the new version changes
      * @throws VersionConflictException if the bundle is at another version
      */
-    <R> R write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, R> work);
+    void write(String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, HeadUpdate> work);
 
     /**
      * Reads what is needed to rebuild a version, as of a single moment.

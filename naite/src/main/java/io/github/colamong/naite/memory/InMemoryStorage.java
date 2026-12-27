@@ -37,16 +37,15 @@ public final class InMemoryStorage implements BundleStorage {
     private final Map<String, Bundle> bundles = new ConcurrentHashMap<>();
 
     @Override
-    public synchronized <R> R write(
-            String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, R> work) {
+    public synchronized void write(
+            String bundle, long expectedVersion, ContentHint hint, Function<WriteSession, HeadUpdate> work) {
         Bundle current = bundles.getOrDefault(bundle, new Bundle(Head.NEW, Map.of(), new TreeMap<>()));
         if (current.head().version() != expectedVersion) {
             throw new VersionConflictException(bundle, expectedVersion, current.head().version());
         }
         Session session = new Session(current);
-        R result = work.apply(session);
+        session.apply(work.apply(session));
         bundles.put(bundle, session.bundle);
-        return result;
     }
 
     @Override
@@ -144,8 +143,7 @@ public final class InMemoryStorage implements BundleStorage {
             return contents;
         }
 
-        @Override
-        public void apply(HeadUpdate update, Optional<Cutoff> cutoff) {
+        private void apply(HeadUpdate update) {
             Map<Integer, HeadContent> docs = new TreeMap<>(bundle.docs());
             update.removals().forEach(docs::remove);
             Stream.concat(update.added().stream(), update.changed().stream())
@@ -153,7 +151,7 @@ public final class InMemoryStorage implements BundleStorage {
             NavigableMap<Long, HistoryRow> history = new TreeMap<>(bundle.history());
             update.superseded().ifPresent(row -> history.put(row.version(), row));
             bundle = new Bundle(update.head(), docs, history);
-            cutoff.ifPresent(this::prune);
+            update.cutoff().ifPresent(this::prune);
         }
 
         private int prune(Cutoff cutoff) {

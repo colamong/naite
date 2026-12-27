@@ -14,6 +14,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +104,17 @@ class PostgresStorageTest extends StorageContract {
         assertThat(before).hasSize(99 + 2);
         assertThat(physicalRows(0)).isEqualTo(before);
         assertThat(naite.read(bundle, 901).documents().get("a")).startsWith("line 900\n");
+    }
+
+    @Test
+    void anAgeAloneNeverCounts() throws SQLException {
+        Naite naite = newNaite().build();
+        naite.save(bundle, 0, Map.of("a", "1"));
+        naite.save(bundle, 1, Map.of("a", "2"));
+        long latest = 3_000_000_000L; // More than an int can count.
+        DATABASE.execute("UPDATE naite_bundle SET head_version = " + latest + " WHERE name = '" + bundle + "'");
+
+        assertThat(naite.prune(bundle, Retention.maxAge(Duration.ofDays(1)))).isZero();
     }
 
     /** Every row of the bundle from the given version with the transaction that wrote it. */
