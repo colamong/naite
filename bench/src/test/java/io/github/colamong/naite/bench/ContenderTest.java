@@ -17,8 +17,12 @@ class ContenderTest {
 
     static Stream<Contender> contenders() {
         return Stream.of(
-                new NaiteContender(new Database("bench_test_state", 1), NaiteContender.Input.WHOLE_STATE),
-                new NaiteContender(new Database("bench_test_changes", 1), NaiteContender.Input.CHANGES),
+                new NaiteContender(new Database("bench_test_state", 1), NaiteContender.Input.WHOLE_STATE,
+                        NaiteContender.HeadCache.DEFAULT),
+                new NaiteContender(new Database("bench_test_changes", 1), NaiteContender.Input.CHANGES,
+                        NaiteContender.HeadCache.DEFAULT),
+                new NaiteContender(new Database("bench_test_no_cache", 1), NaiteContender.Input.CHANGES,
+                        NaiteContender.HeadCache.OFF),
                 new SnapshotContender(new Database("bench_test_text", 1), SnapshotContender.Format.TEXT),
                 new SnapshotContender(new Database("bench_test_zstd", 1), SnapshotContender.Format.ZSTD),
                 new JaversContender(new Database("bench_test_javers1", 1), JaversContender.Lookup.BY_DOCUMENT),
