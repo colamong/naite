@@ -22,12 +22,11 @@ public final class TestDatabase implements BeforeAllCallback, AfterAllCallback {
 
     @Override
     public void beforeAll(ExtensionContext context) throws SQLException {
+        Assumptions.assumeFalse(Boolean.getBoolean("naite.skipDb"), "-PskipDb");
         String url = System.getenv(URL_VARIABLE);
         if (url == null) {
-            if (System.getenv("CI") != null) {
-                throw new IllegalStateException(URL_VARIABLE + " must be set in CI");
-            }
-            Assumptions.abort(URL_VARIABLE + " is not set; run scripts/pg-start.sh");
+            throw new IllegalStateException(
+                    URL_VARIABLE + " is not set; run scripts/pg-start.sh, or skip these tests with -PskipDb");
         }
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(url);

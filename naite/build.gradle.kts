@@ -38,7 +38,6 @@ tasks.test {
     useJUnitPlatform()
     maxHeapSize = "512m"
     systemProperty("naite.full", providers.gradleProperty("full").isPresent)
-    inputs.property("jdbcUrl", providers.environmentVariable("NAITE_TEST_JDBC_URL").orElse(""))
     testLogging {
         events("failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

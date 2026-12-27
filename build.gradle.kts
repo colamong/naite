@@ -4,7 +4,16 @@ plugins {
     alias(libs.plugins.publish) apply false
 }
 
+// Tests that need PostgreSQL fail without it, unless -PskipDb says that this is intended.
+val skipDb = providers.gradleProperty("skipDb").isPresent
+
 subprojects {
+    tasks.withType<Test>().configureEach {
+        systemProperty("naite.skipDb", skipDb)
+        // Gradle cannot see the database, so it does not know whether an old result still holds.
+        outputs.upToDateWhen { skipDb }
+        outputs.doNotCacheIf("the tests use a database") { !skipDb }
+    }
     plugins.withId("com.vanniktech.maven.publish") {
         extensions.configure<MavenPublishBaseExtension> {
             publishToMavenCentral()

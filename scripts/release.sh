@@ -27,7 +27,7 @@ else
   git -C "$pages" push origin gh-pages
 fi
 
-notes="$(awk -v version="$version" '/^## /{found = ($2 == version)} found && !/^## /' CHANGELOG.md)"
+notes="$(scripts/release-notes.sh "$version")"
 if ! gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep -Fxq "v$version"; then
   gh release create "v$version" --verify-tag --title "naite $version" --notes "$notes"
 fi

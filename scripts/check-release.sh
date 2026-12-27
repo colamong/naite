@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Checks that the commit is ready to be released as the given version. A version on Maven Central can never be changed,
+# so this runs before anything is uploaded. Usage: check-release.sh 1.2.3
+set -euo pipefail
+version="$1"
+cd "$(dirname "$0")/.."
+problems=()
+
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || problems+=("'$version' is not a version like 1.2.3")
+
+building="$(sed -n 's/^version=//p' gradle.properties)"
+[ "$building" = "$version-SNAPSHOT" ] || problems+=("gradle.properties builds $building, not $version-SNAPSHOT")
+
+grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" CHANGELOG.md \
+  || problems+=("CHANGELOG.md has no heading '## $version (YYYY-MM-DD)'")
+[ -n "$(scripts/release-notes.sh "$version" | tr -d '[:space:]')" ] || problems+=("CHANGELOG.md says nothing about $version")
+
+for readme in README.md README.ko.md; do
+  others="$(grep -oE "(io\.github\.colamong:naite[a-z-]*:|<version>)[0-9]+\.[0-9]+\.[0-9]+" "$readme" \
+    | grep -vE "[:>]${version//./\\.}$" | tr '\n' ' ' || true)"
+  [ -z "$others" ] || problems+=("$readme installs another version: $others")
+done
+
+if [ ${#problems[@]} -gt 0 ]; then
+  printf 'not ready: %s\n' "${problems[@]}" >&2
+  exit 1
+fi
+echo "ready to release $version"

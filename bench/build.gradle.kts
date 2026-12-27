@@ -27,8 +27,6 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
 }
 
-val databaseVariables = listOf("NAITE_TEST_JDBC_URL", "NAITE_TEST_JDBC_USER", "NAITE_TEST_JDBC_PASSWORD")
-
 application {
     mainClass = "io.github.colamong.naite.bench.Main"
     applicationDefaultJvmArgs = listOf("-Xms8g", "-Xmx8g")
@@ -40,5 +38,4 @@ tasks.test {
     useJUnitPlatform()
     workingDir = rootDir
     maxHeapSize = "4g"
-    databaseVariables.forEach { inputs.property(it, providers.environmentVariable(it).orElse("")) }
 }

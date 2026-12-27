@@ -3,15 +3,16 @@ package io.github.colamong.naite.bench;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.colamong.naite.VersionConflictException;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** A comparison with an opponent that gives wrong answers would mean nothing. */
-@EnabledIfEnvironmentVariable(named = "NAITE_TEST_JDBC_URL", matches = ".+")
+@DisabledIfSystemProperty(named = "naite.skipDb", matches = "true")
 class ContenderTest {
 
     static Stream<Contender> contenders() {
@@ -54,7 +55,12 @@ class ContenderTest {
                 assertThat(contender.diff("a", i, count)).isEqualTo(Corpus.changedKeys(state, last).size());
             }
             assertThat(contender.sizeBytes()).isPositive();
-            assertThatThrownBy(() -> contender.save("a", count - 1, first, Set.of())).isNotNull();
+            assertThatThrownBy(() -> contender.save("a", count - 1, first, Set.of()))
+                    .satisfiesAnyOf(
+                            e -> assertThat(e).isInstanceOf(VersionConflictException.class),
+                            e -> assertThat(e).hasMessage("version conflict"),
+                            e -> assertThat(e).hasStackTraceContaining("duplicate key value violates unique constraint"));
+            assertThat(contender.list("a")).isEqualTo(count);
 
             if (!contender.canPrune()) {
                 return;

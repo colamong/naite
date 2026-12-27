@@ -1,7 +1,8 @@
 name: release
 
-# A tag vX.Y.Z tests the commit, adds the artifacts to the Maven repository on the gh-pages branch and creates the
-# GitHub release. Maven Central follows only when the repository variable MAVEN_CENTRAL is "true".
+# A tag vX.Y.Z checks and tests the commit, uploads it to Maven Central, adds the artifacts to the Maven repository on
+# the gh-pages branch and creates the GitHub release. Maven Central comes first, because it can refuse an upload. It is
+# left out unless the repository variable MAVEN_CENTRAL is "true".
 on:
   push:
     tags: ["v*"]
@@ -10,32 +11,23 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    uses: ./.github/workflows/ci.yml
-
-  publish:
-    needs: test
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    concurrency: gh-pages
-    permissions:
-      contents: write
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Publish to gh-pages and create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+          persist-credentials: false
+      - env:
           TAG: ${{ github.ref_name }}
-        run: scripts/release.sh "${TAG#v}"
+        run: scripts/check-release.sh "${TAG#v}"
+
+  test:
+    needs: check
+    uses: ./.github/workflows/ci.yml
 
   maven-central:
-    needs: publish
+    needs: test
     if: vars.MAVEN_CENTRAL == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -56,3 +48,27 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew publishToMavenCentral -Pversion="${TAG#v}"
+
+  publish:
+    needs: [test, maven-central]
+    if: >-
+      !cancelled() && needs.test.result == 'success'
+      && (needs.maven-central.result == 'success' || needs.maven-central.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: gh-pages
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Publish to gh-pages and create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: scripts/release.sh "${TAG#v}"
