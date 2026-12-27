@@ -5,10 +5,9 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
 ## 0.4.0 (not released yet)
 
 - Saving takes one round trip to the database instead of two if this server read or saved the latest version before, and reading
-  the latest version again neither sends nor decompresses documents. `naite.head-cache`, or `headCacheBytes` on the builder, sets how much memory
-  this may use: 16 MB unless you change it, and `0` turns it off. The database still checks every save and every read, so several
-  servers can share the same bundles. Inside a
-  transaction of the caller, only decompressing is saved.
+  the latest version again neither sends nor decompresses documents. `naite.head-cache`, or `headCacheBytes` on the builder, sets
+  how much memory this may use: 16 MB unless you change it, and `0` turns it off. The database still checks every save and every
+  read, so several servers can share the same bundles. Inside a transaction of the caller, only decompressing is saved.
 - Damage in the rows of the latest version is found when they are decompressed. While a server still remembers that version, it
   goes on returning the right text without looking at them, and a save looks only at the rows of the documents that it changes.
 - For storages of your own: `ContentHint.stored()` asks for what is stored, `withHeadCache` and `forget` are new and do nothing
