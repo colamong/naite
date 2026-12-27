@@ -195,12 +195,10 @@ public final class Naite {
      * @throws IllegalArgumentException if saving {@code after} as the next version of {@code before} would be refused
      */
     public BundleDiff diff(Map<String, String> before, Map<String, String> after) {
-        // The copies stay the same while they are checked and compared. They also tell keys apart as saving does, whatever
-        // the maps of the caller take for equal.
-        Map<String, String> oldTexts = new HashMap<>(requireDocuments(before));
-        Map<String, String> newTexts = new HashMap<>(requireDocuments(after));
-        Map<String, byte[]> old = encode(oldTexts);
-        Map<String, byte[]> written = encode(newTexts);
+        Map<String, String> oldTexts = new HashMap<>();
+        Map<String, String> newTexts = new HashMap<>();
+        Map<String, byte[]> old = encode(before, oldTexts);
+        Map<String, byte[]> written = encode(after, newTexts);
         long oldBytes = bytes(old);
         long newBytes = bytes(written);
         written.entrySet().removeIf(document -> Arrays.equals(document.getValue(), old.get(document.getKey())));
@@ -288,23 +286,32 @@ public final class Naite {
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {
-        Map<String, byte[]> encoded = new LinkedHashMap<>();
-        long bytes = 0;
-        for (Map.Entry<String, String> document : requireDocuments(documents).entrySet()) {
-            Limits.documentKey(document.getKey());
-            byte[] text = Limits.documentText(document.getValue());
-            bytes += text.length;
-            Limits.bundleSize(bytes); // Before the next text takes memory too.
-            encoded.put(document.getKey(), text);
-        }
-        return encoded;
+        return encode(documents, new HashMap<>());
     }
 
-    private static Map<String, String> requireDocuments(Map<String, String> documents) {
+    /**
+     * Reads the map of a caller once, because it may change meanwhile, and only up to the first document that does not fit.
+     *
+     * @param texts receives the texts that were encoded. Its keys differ as those of saved documents do, whatever the map
+     *     of the caller takes for equal
+     */
+    private static Map<String, byte[]> encode(Map<String, String> documents, Map<String, String> texts) {
         if (documents == null) {
             throw new IllegalArgumentException("documents must not be null");
         }
-        return documents;
+        Map<String, byte[]> encoded = new LinkedHashMap<>();
+        long bytes = 0;
+        for (Map.Entry<String, String> document : documents.entrySet()) {
+            String key = document.getKey();
+            String text = document.getValue();
+            Limits.documentKey(key);
+            byte[] textBytes = Limits.documentText(text);
+            byte[] replaced = encoded.put(key, textBytes);
+            bytes += textBytes.length - (replaced == null ? 0 : replaced.length);
+            Limits.bundleSize(bytes);
+            texts.put(key, text);
+        }
+        return encoded;
     }
 
     public static final class Builder {

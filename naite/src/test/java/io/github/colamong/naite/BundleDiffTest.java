@@ -7,11 +7,15 @@ import io.github.colamong.naite.DocumentChange.Added;
 import io.github.colamong.naite.DocumentChange.Modified;
 import io.github.colamong.naite.DocumentChange.Removed;
 import java.util.AbstractMap;
+import java.util.AbstractSet;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
@@ -153,6 +157,46 @@ class BundleDiffTest {
 
         assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(Map.of(), huge));
         assertThatIllegalArgumentException().isThrownBy(() -> NAITE.save("huge", 0, huge));
+    }
+
+    @Test
+    void readsNoFurtherThanTheFirstTextThatItRefuses() {
+        Map<String, String> endless = new AbstractMap<>() {
+            @Override
+            public Set<Entry<String, String>> entrySet() {
+                return new AbstractSet<>() {
+                    @Override
+                    public Iterator<Entry<String, String>> iterator() {
+                        return Stream.iterate(0, i -> i + 1)
+                                .map(i -> {
+                                    assertThat(i).isZero();
+                                    return Map.entry("d" + i, "\uD800");
+                                })
+                                .iterator();
+                    }
+
+                    @Override
+                    public int size() {
+                        return Integer.MAX_VALUE;
+                    }
+                };
+            }
+        };
+
+        assertThatIllegalArgumentException().isThrownBy(() -> NAITE.diff(Map.of(), endless));
+        assertThatIllegalArgumentException().isThrownBy(() -> NAITE.save("endless", 0, endless));
+    }
+
+    @Test
+    void countsDocumentsWithEqualKeysOnce() {
+        String text = "a".repeat(16 * 1024 * 1024);
+        Map<String, String> state = new IdentityHashMap<>();
+        for (int i = 0; i < 5; i++) {
+            state.put(new String("a"), text);
+        }
+
+        assertThat(NAITE.diff(Map.of(), state).changes()).containsOnlyKeys("a");
+        assertThat(NAITE.save("equal-keys", 0, state)).isEqualTo(1);
     }
 
     @Test
