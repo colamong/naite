@@ -15,6 +15,10 @@ grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" CHANGELOG.md \
   || problems+=("CHANGELOG.md has no heading '## $version (YYYY-MM-DD)'")
 [ -n "$(scripts/release-notes.sh "$version" | tr -d '[:space:]')" ] || problems+=("CHANGELOG.md says nothing about $version")
 
+last="$(sed -nE 's/^## ([0-9]+\.[0-9]+\.[0-9]+) \([0-9-]+\)$/\1/p' CHANGELOG.md | grep -Fxv "$version" | head -1)"
+baseline="$(sed -n 's/^apiBaseline=//p' gradle.properties)"
+[ "$baseline" = "$last" ] || problems+=("the API is compared with $baseline (apiBaseline), not with the last release, $last")
+
 for readme in README.md README.ko.md; do
   for wanted in "\"io.github.colamong:naite-spring-boot-starter:$version\"" " io.github.colamong:naite:$version" \
     "<version>$version</version>"; do

@@ -17,8 +17,14 @@ else
   touch "$pages/.nojekyll"
 fi
 
-if [ -e "$pages/maven/io/github/colamong/naite/$version" ]; then
+released="$pages/maven/io/github/colamong"
+if [ -e "$released/naite/$version" ]; then
   echo "version $version is already in the Maven repository; released versions never change"
+  # What was attested now has to be what was released then.
+  ./gradlew jar -Pversion="$version"
+  for module in naite naite-spring-boot-starter; do
+    cmp "$module/build/libs/$module-$version.jar" "$released/$module/$version/$module-$version.jar"
+  done
 else
   # Gradle merges the version into the metadata that is already there.
   ./gradlew publishAllPublicationsToBuildRepository -Pversion="$version" -PrepositoryDirectory="$pages/maven"
@@ -32,5 +38,5 @@ if ! gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep -Fxq 
   gh release create "v$version" --verify-tag --title "naite $version" --notes "$notes"
 fi
 gh release upload "v$version" --clobber \
-  "$pages/maven/io/github/colamong/naite/$version/naite-$version.jar" \
-  "$pages/maven/io/github/colamong/naite-spring-boot-starter/$version/naite-spring-boot-starter-$version.jar"
+  "$released/naite/$version/naite-$version.jar" \
+  "$released/naite-spring-boot-starter/$version/naite-spring-boot-starter-$version.jar"

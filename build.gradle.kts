@@ -28,8 +28,11 @@ subprojects {
             onlyBinaryIncompatibleModified = true
             ignoreMissingClasses = true
             packageExcludes = listOf("io.github.colamong.naite.internal")
-            // Only Spring creates it, and each new setting adds a parameter to its constructor.
-            classExcludes = listOf("io.github.colamong.naite.spring.NaiteProperties")
+            // Only Spring calls it, and each new setting adds a parameter.
+            methodExcludes = listOf("io.github.colamong.naite.spring.NaiteProperties#NaiteProperties(" +
+                "io.github.colamong.naite.spring.NaiteProperties\$Schema," +
+                "io.github.colamong.naite.spring.NaiteProperties\$Retention," +
+                "io.github.colamong.naite.spring.NaiteProperties\$Limits)")
             txtOutputFile = layout.buildDirectory.file("reports/api.txt")
             failOnModification = true
         }

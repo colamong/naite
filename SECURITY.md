@@ -3,11 +3,12 @@
 Please report vulnerabilities through [GitHub's private form](https://github.com/colamong/naite/security/advisories/new),
 not in a public issue. The latest 0.x version gets fixes.
 
-From 0.4.0 on, GitHub attests which commit and workflow built the released files. The same files are on Maven Central, so you
-can check the one that your build downloaded:
+From 0.4.0 on, GitHub attests which commit and workflow built the two jars. The same jars are on Maven Central, so you can
+check the one that your build downloaded:
 
 ```bash
-gh attestation verify naite-0.4.0.jar --repo colamong/naite
+gh attestation verify naite-0.4.0.jar --repo colamong/naite \
+  --signer-workflow colamong/naite/.github/workflows/release.yml --source-ref refs/tags/v0.4.0
 ```
 
 Good to know when you use naite:
