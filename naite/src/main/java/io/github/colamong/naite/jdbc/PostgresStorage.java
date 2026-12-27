@@ -102,6 +102,8 @@ public final class PostgresStorage implements BundleStorage {
 
     private final Transactions transactions;
     private final RecentlyUsed<KnownHead> cache;
+    /** Where damage is reported: the cache of the storage that this one was made from by {@link #on}, or its own. */
+    private final RecentlyUsed<KnownHead> outerCache;
 
     /** Remembers no versions, unless {@link #withHeadCache} asks for it. */
     public PostgresStorage(DataSource dataSource) {
@@ -110,11 +112,14 @@ public final class PostgresStorage implements BundleStorage {
         }
         this.transactions = Transactions.owned(dataSource);
         this.cache = cache(0);
+        this.outerCache = cache;
     }
 
-    private PostgresStorage(Transactions transactions, RecentlyUsed<KnownHead> cache) {
+    private PostgresStorage(
+            Transactions transactions, RecentlyUsed<KnownHead> cache, RecentlyUsed<KnownHead> outerCache) {
         this.transactions = transactions;
         this.cache = cache;
+        this.outerCache = outerCache;
     }
 
     private static RecentlyUsed<KnownHead> cache(long maxBytes) {
@@ -124,12 +129,16 @@ public final class PostgresStorage implements BundleStorage {
     /** Has no effect inside a transaction of the caller: nobody else may see what it saved before it commits. */
     @Override
     public BundleStorage withHeadCache(long maxBytes) {
-        return transactions.commits() ? new PostgresStorage(transactions, cache(maxBytes)) : this;
+        if (!transactions.commits()) {
+            return this;
+        }
+        RecentlyUsed<KnownHead> resized = cache(maxBytes);
+        return new PostgresStorage(transactions, resized, resized);
     }
 
     @Override
     public void forget(String bundle) {
-        cache.forget(bundle);
+        outerCache.forget(bundle);
     }
 
     @Override
@@ -137,7 +146,7 @@ public final class PostgresStorage implements BundleStorage {
         if (connection == null) {
             throw new IllegalArgumentException("connection must not be null");
         }
-        return new PostgresStorage(Transactions.joined(connection), cache(0));
+        return new PostgresStorage(Transactions.joined(connection), cache(0), outerCache);
     }
 
     @Override

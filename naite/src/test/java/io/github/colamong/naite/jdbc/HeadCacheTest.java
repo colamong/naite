@@ -247,6 +247,21 @@ class HeadCacheTest {
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.latest(bundle));
     }
 
+    @Test
+    void forgetsWhatItKnowsOnceATransactionOfTheCallerFindsDamage() throws SQLException {
+        naite.save(bundle, 0, Map.of("a", "1"));
+        assertThat(text(naite)).isEqualTo("1");
+        deleteDocument("a");
+
+        try (Connection connection = DATABASE.dataSource().getConnection()) {
+            connection.setAutoCommit(false);
+            Naite joined = naite.on(connection);
+            assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> joined.read(bundle, 1));
+            connection.rollback();
+        }
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.latest(bundle));
+    }
+
     private String text(Naite reader) {
         return reader.latest(bundle).orElseThrow().documents().get("a");
     }

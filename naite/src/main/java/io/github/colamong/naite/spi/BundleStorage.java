@@ -49,7 +49,10 @@ public interface BundleStorage {
         return this;
     }
 
-    /** Forgets what is remembered of the bundle, because it turned out to be damaged. */
+    /**
+     * Forgets what is remembered of the bundle, because it turned out to be damaged. A storage that {@link #on} returned
+     * should pass this on to the one it came from.
+     */
     default void forget(String bundle) {}
 
     /** Returns a storage that works inside the caller's transaction. */
