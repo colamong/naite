@@ -1,5 +1,6 @@
 package io.github.colamong.naite;
 
+import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Edit;
 import io.github.colamong.naite.internal.HeadRepair;
 import io.github.colamong.naite.internal.Limits;
@@ -188,7 +189,7 @@ public final class Naite {
         Map<Long, Snapshot> snapshots = new HashMap<>(VersionRestorer.restore(load(bundle, older), newer));
         // Reading the older version starts at the nearest keyframe, which may lie before the newer one.
         snapshots.computeIfAbsent(newer, version -> read(bundle, version));
-        return BundleDiff.between(snapshots.get(before).documents(), snapshots.get(after).documents());
+        return new BundleDiff(Differ.diff(snapshots.get(before).documents(), snapshots.get(after).documents()));
     }
 
     private StoredVersion load(String bundle, long version) {

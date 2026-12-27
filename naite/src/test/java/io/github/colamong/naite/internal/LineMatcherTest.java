@@ -96,8 +96,13 @@ class LineMatcherTest {
         int[] before = concat(runs(run, 0), runs(1, 3), runs(run, 1), runs(1, 0));
         int[] after = concat(runs(run, 3), runs(1, 0), runs(run, 1), runs(1, 3));
 
-        assertPairsUp(before, after, LineMatcher.compare(before, after));
-        assertPairsUp(reversed(before), reversed(after), LineMatcher.compare(reversed(before), reversed(after)));
+        Unmatched forwards = LineMatcher.compare(before, after);
+        Unmatched backwards = LineMatcher.compare(reversed(before), reversed(after));
+
+        assertPairsUp(before, after, forwards);
+        assertPairsUp(reversed(before), reversed(after), backwards);
+        assertThat(without(before, forwards.before())).hasSizeGreaterThanOrEqualTo(run);
+        assertThat(without(reversed(before), backwards.before())).hasSizeGreaterThanOrEqualTo(run);
     }
 
     private static int[] runs(int length, int line) {
