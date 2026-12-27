@@ -16,10 +16,13 @@ grep -qE "^## ${version//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" CHANGELOG.md \
 [ -n "$(scripts/release-notes.sh "$version" | tr -d '[:space:]')" ] || problems+=("CHANGELOG.md says nothing about $version")
 
 for readme in README.md README.ko.md; do
-  for before in "naite-spring-boot-starter:" "naite:" "<version>"; do
-    found="$(grep -oE "(io\.github\.colamong:)?${before}[0-9][^\"< ]*" "$readme" | sed "s/.*[:>]//" | sort -u | tr '\n' ' ' || true)"
-    [ "$found" = "$version " ] || problems+=("$readme has '$before' with '${found% }', not $version")
+  for wanted in "\"io.github.colamong:naite-spring-boot-starter:$version\"" " io.github.colamong:naite:$version" \
+    "<version>$version</version>"; do
+    grep -qF -- "$wanted" "$readme" || problems+=("$readme does not contain '$wanted'")
   done
+  others="$(grep -oE "(naite[a-z-]*:|<version>)[0-9][^\"< ]*" "$readme" \
+    | grep -vE "^(naite[a-z-]*:|<version>)${version//./\\.}$" | tr '\n' ' ' || true)"
+  [ -z "$others" ] || problems+=("$readme installs another version: $others")
 done
 
 if [ ${#problems[@]} -gt 0 ]; then
