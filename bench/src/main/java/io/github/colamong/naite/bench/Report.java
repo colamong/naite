@@ -101,7 +101,7 @@ final class Report {
         document.put("environment", environment());
         document.put("verdicts", verdicts);
         document.put("measurements", measurements);
-        String time = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm").format(LocalDateTime.now());
+        String time = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss").format(LocalDateTime.now());
         // Quick results are for development only and are not kept.
         Path directory = quick ? Path.of("bench", "build", "results") : Path.of("bench", "results");
         try {
