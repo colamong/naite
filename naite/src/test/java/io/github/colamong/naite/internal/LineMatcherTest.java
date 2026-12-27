@@ -95,6 +95,33 @@ class LineMatcherTest {
         assertThat(unmatched).isNotEqualTo(LineMatcher.compare(before, after, LineMatcher.MAX_STEPS));
     }
 
+    @Test
+    void findsTheShortestDifferenceUpToTwiceTheSteps() {
+        Random random = new Random(6);
+        for (int round = 0; round < 20_000; round++) {
+            int steps = 1 + random.nextInt(8);
+            int[] before = numbers(random, random.nextInt(20), 3);
+            int[] after = numbers(random, random.nextInt(20), 3);
+            int shortest = shortest(before, after);
+
+            Unmatched unmatched = LineMatcher.compare(before, after, steps);
+
+            assertPairsUp(before, after, unmatched);
+            if (shortest <= 2 * steps) {
+                assertThat(changes(unmatched)).isEqualTo(shortest);
+            }
+        }
+    }
+
+    /** Both walks get equally far here, but only the one from the end cuts off as much on each side. */
+    @Test
+    void cutsEvenlyWhicheverWalkThatTakes() {
+        int[] before = {2, 2, 1, 2, 1, 1, 1, 1, 1, 2, 0, 0};
+        int[] after = {1, 2, 0, 2, 2, 2, 2, 1, 0, 1, 1, 1};
+
+        assertThat(changes(LineMatcher.compare(before, after, 2))).isEqualTo(shortest(before, after));
+    }
+
     /** The only line that occurs once has moved from one end to the other. Pairing it up would leave nothing else. */
     @Test
     void keepsRepeatedLinesAroundAUniqueLineThatMoved() {

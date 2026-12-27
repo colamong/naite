@@ -212,23 +212,27 @@ final class LineMatcher {
     private Point farthest(Region region) {
         Point fromStart = farthest(forward);
         Point fromEnd = farthest(backward);
-        return fromStart.x + fromStart.y >= fromEnd.x + fromEnd.y
-                ? fromStart
-                : new Point(region.endX - region.x - fromEnd.x, region.endY - region.y - fromEnd.y);
+        return farther(fromEnd, fromStart)
+                ? new Point(region.endX - region.x - fromEnd.x, region.endY - region.y - fromEnd.y)
+                : fromStart;
     }
 
-    /** Of equally far points it takes the most even one. Cutting off one side only could use up lines that match later. */
     private Point farthest(int[] reached) {
         Point best = new Point(0, 0);
-        for (int distance = 0; distance <= maxSteps; distance++) {
-            for (int diagonal : new int[] {distance, -distance}) {
-                int x = reached[middle + diagonal];
-                if (x != UNREACHABLE && 2 * x - diagonal > best.x + best.y) {
-                    best = new Point(x, x - diagonal);
-                }
+        for (int diagonal = -maxSteps; diagonal <= maxSteps; diagonal++) {
+            int x = reached[middle + diagonal];
+            if (x != UNREACHABLE) {
+                Point point = new Point(x, x - diagonal);
+                best = farther(point, best) ? point : best;
             }
         }
         return best;
+    }
+
+    /** Of equally far points the more even one counts. Cutting off one side only could use up lines that match later. */
+    private static boolean farther(Point point, Point other) {
+        int lines = Integer.compare(point.x + point.y, other.x + other.y);
+        return lines > 0 || lines == 0 && Math.abs(point.x - point.y) < Math.abs(other.x - other.y);
     }
 
     /** Pairs up the most lines that occur once on each side and are in the same order, and returns what is between. */
