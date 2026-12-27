@@ -31,7 +31,7 @@ public record SizeLimits(int documentBytes, long bundleBytes) {
     public void check(Map<String, byte[]> written, long bundleBytesBefore, long bundleBytesAfter) {
         written.forEach((key, text) -> {
             if (text.length > documentBytes) {
-                throw new IllegalArgumentException("document " + key + " is longer than " + documentBytes + " UTF-8 bytes");
+                throw new IllegalArgumentException("document '" + key + "' is longer than " + documentBytes + " UTF-8 bytes");
             }
         });
         if (bundleBytesAfter > bundleBytes && bundleBytesAfter > bundleBytesBefore) {

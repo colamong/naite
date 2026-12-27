@@ -15,28 +15,28 @@ class LimitsTest {
 
     @Test
     void encodesTextAsUtf8() {
-        assertThat(Limits.documentText("가a")).containsExactly(0xEA, 0xB0, 0x80, 'a');
+        assertThat(Limits.documentText("key", "가a")).containsExactly(0xEA, 0xB0, 0x80, 'a');
     }
 
     @Test
     void rejectsUnpairedSurrogateInsteadOfReplacingIt() {
         for (String broken : new String[] {"a\uD83D", "a\uDE00b", "\uDE00\uD83D", "\uD83D\uD83D\uDE00", "😀\uDE00", "\uD83D가"}) {
-            assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText(broken));
+            assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("key", broken));
             assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentKey(broken));
         }
-        assertThat(Limits.documentText("😀a😀")).hasSize(9);
+        assertThat(Limits.documentText("key", "😀a😀")).hasSize(9);
     }
 
     @Test
     void acceptsDocumentOfExactlySixteenMebibytes() {
-        assertThat(Limits.documentText("a".repeat(16 * MIB))).hasSize(16 * MIB);
-        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("a".repeat(16 * MIB + 1)));
-        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("가".repeat(16 * MIB / 3 + 1)));
+        assertThat(Limits.documentText("key", "a".repeat(16 * MIB))).hasSize(16 * MIB);
+        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("key", "a".repeat(16 * MIB + 1)));
+        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("key", "가".repeat(16 * MIB / 3 + 1)));
     }
 
     @Test
     void acceptsNulInDocumentText() {
-        assertThat(Limits.documentText("a\0b")).containsExactly('a', 0, 'b');
+        assertThat(Limits.documentText("key", "a\0b")).containsExactly('a', 0, 'b');
     }
 
     @ParameterizedTest
@@ -56,7 +56,7 @@ class LimitsTest {
     @Test
     void rejectsNull() {
         assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentKey(null));
-        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText(null));
+        assertThatIllegalArgumentException().isThrownBy(() -> Limits.documentText("key", null));
         assertThatIllegalArgumentException().isThrownBy(() -> Limits.bundleName(null));
         assertThatIllegalArgumentException().isThrownBy(() -> Limits.commit(null));
     }

@@ -13,6 +13,7 @@ public final class VersionConflictException extends NaiteException {
 
     private VersionConflictException(String bundle, long expectedVersion, long actualVersion, Throwable cause) {
         super(
+                bundle,
                 "bundle '" + bundle + "' is not at version " + expectedVersion
                         + (actualVersion == UNKNOWN ? "" : " but at " + actualVersion),
                 cause);

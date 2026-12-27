@@ -9,6 +9,10 @@ public final class NewerFormatException extends NaiteException {
     private static final long serialVersionUID = 1L;
 
     public NewerFormatException(String message) {
-        super(message, null);
+        super(null, message, null);
+    }
+
+    NewerFormatException(String bundle, NewerFormatException found) {
+        super(bundle, "bundle '" + bundle + "': " + found.getMessage(), found);
     }
 }

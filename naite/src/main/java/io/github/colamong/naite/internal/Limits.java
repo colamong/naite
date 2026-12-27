@@ -22,8 +22,8 @@ public final class Limits {
     }
 
     /** Returns the UTF-8 bytes of the text. */
-    public static byte[] documentText(String text) {
-        return utf8("document text", text, MAX_DOCUMENT_BYTES);
+    public static byte[] documentText(String key, String text) {
+        return utf8("document '" + key + "'", text, MAX_DOCUMENT_BYTES);
     }
 
     public static void bundleSize(long bytes) {

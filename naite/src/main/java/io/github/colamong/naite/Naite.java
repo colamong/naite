@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
 
 /**
@@ -131,16 +132,16 @@ public final class Naite {
             throw new IllegalArgumentException("a bundle without versions cannot be repaired");
         }
         Edit edit = Edit.replace(encode(state));
-        return storage.write(bundle, expectedVersion, edit.hint(), session -> {
+        return named(bundle, () -> storage.write(bundle, expectedVersion, edit.hint(), session -> {
             Instant now = clock.instant();
             return HeadRepair.save(session, edit, commit, cutoff(now), now);
-        });
+        }));
     }
 
     /** Reads the latest version, or nothing if the bundle does not exist. */
     public Optional<Snapshot> latest(String bundle) {
         Limits.bundleName(bundle);
-        return storage.load(bundle, OptionalLong.empty()).map(VersionRestorer::restore);
+        return named(bundle, () -> storage.load(bundle, OptionalLong.empty()).map(VersionRestorer::restore));
     }
 
     /**
@@ -149,7 +150,7 @@ public final class Naite {
      * @throws VersionNotFoundException if it does not exist or was removed by retention
      */
     public Snapshot read(String bundle, long version) {
-        return VersionRestorer.restore(load(bundle, version));
+        return named(bundle, () -> VersionRestorer.restore(load(bundle, version)));
     }
 
     /** Lists all versions, newest first. */
@@ -219,7 +220,8 @@ public final class Naite {
     public BundleDiff diff(String bundle, long before, long after) {
         long older = Math.min(before, after);
         long newer = Math.max(before, after);
-        Map<Long, Snapshot> snapshots = new HashMap<>(VersionRestorer.restore(load(bundle, older), newer));
+        Map<Long, Snapshot> snapshots = new HashMap<>(
+                named(bundle, () -> VersionRestorer.restore(load(bundle, older), newer)));
         // Reading the older version starts at the nearest keyframe, which may lie before the newer one.
         snapshots.computeIfAbsent(newer, version -> read(bundle, version));
         return new BundleDiff(Differ.diff(snapshots.get(before).documents(), snapshots.get(after).documents()));
@@ -282,10 +284,21 @@ public final class Naite {
         if (expectedVersion < 0) {
             throw new IllegalArgumentException("expected version must not be negative");
         }
-        return storage.write(bundle, expectedVersion, edit.hint(), session -> {
+        return named(bundle, () -> storage.write(bundle, expectedVersion, edit.hint(), session -> {
             Instant now = clock.instant();
             return VersionWriter.save(session, edit, limits, commit, cutoff(now), now);
-        });
+        }));
+    }
+
+    /** Adds the name of the bundle to failures that are found where only its rows are known. */
+    private static <R> R named(String bundle, Supplier<R> work) {
+        try {
+            return work.get();
+        } catch (CorruptedVersionException e) {
+            throw new CorruptedVersionException(bundle, e);
+        } catch (NewerFormatException e) {
+            throw new NewerFormatException(bundle, e);
+        }
     }
 
     private Optional<Cutoff> cutoff(Instant now) {
@@ -311,7 +324,7 @@ public final class Naite {
             String key = document.getKey();
             String text = document.getValue();
             Limits.documentKey(key);
-            byte[] textBytes = Limits.documentText(text);
+            byte[] textBytes = Limits.documentText(key, text);
             byte[] replaced = encoded.put(key, textBytes);
             bytes += textBytes.length - (replaced == null ? 0 : replaced.length);
             Limits.bundleSize(bytes);

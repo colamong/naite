@@ -1,5 +1,7 @@
 package io.github.colamong.naite;
 
+import java.util.Optional;
+
 /** Base type of the failures this library reports. Messages never contain document text. */
 public abstract sealed class NaiteException extends RuntimeException
         permits VersionConflictException, VersionNotFoundException, CorruptedVersionException,
@@ -7,7 +9,15 @@ public abstract sealed class NaiteException extends RuntimeException
 
     private static final long serialVersionUID = 1L;
 
-    NaiteException(String message, Throwable cause) {
+    private final String bundle;
+
+    NaiteException(String bundle, String message, Throwable cause) {
         super(message, cause);
+        this.bundle = bundle;
+    }
+
+    /** The name of the bundle that this is about, or empty if it is about the whole database. */
+    public Optional<String> bundle() {
+        return Optional.ofNullable(bundle);
     }
 }

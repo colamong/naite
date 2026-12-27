@@ -507,6 +507,25 @@ public abstract class StorageContract {
     }
 
     @Test
+    void namesWhatAFailureIsAbout() {
+        Naite naite = withVersions(2);
+
+        assertThatExceptionOfType(VersionConflictException.class)
+                .isThrownBy(() -> naite.save(bundle, 1, Map.of()))
+                .satisfies(e -> assertThat(e.bundle()).hasValue(bundle));
+        assertThatExceptionOfType(VersionNotFoundException.class)
+                .isThrownBy(() -> naite.read(bundle, 7))
+                .satisfies(e -> assertThat(e.bundle()).hasValue(bundle))
+                .satisfies(e -> assertThat(e.version()).isEqualTo(7));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> naite.save(bundle, 2, Map.of("ok", "", "large.md", "a".repeat(16 * MIB + 1))))
+                .withMessageContaining("'large.md'");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> naite.save(bundle, 2, Map.of("ok", "", "half.md", "\uD800")))
+                .withMessageContaining("'half.md'");
+    }
+
+    @Test
     void limitsTheWholeBundle() {
         Naite naite = naite();
         String quarter = "a".repeat(16 * MIB);

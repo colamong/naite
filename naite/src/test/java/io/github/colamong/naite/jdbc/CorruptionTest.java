@@ -28,6 +28,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -257,6 +258,33 @@ class CorruptionTest {
         assertThat(naite.versions(bundle)).hasSize(5);
         assertThat(naite.save(bundle, 5, Map.of("a", "text 5"))).isEqualTo(6);
         assertThat(naite.read(bundle, 5).documents()).containsEntry("a", "text 4");
+    }
+
+    /** Without the name, the caller of a job over many bundles would not know what to repair. */
+    @Test
+    void namesTheDamagedBundle() throws SQLException {
+        String bundle = "named";
+        naite.save(bundle, 0, Map.of("a", "one"));
+        naite.save(bundle, 1, Map.of("a", "two"));
+        update(bundle, "UPDATE naite_history SET payload = '\\x02' WHERE bundle_id = ?");
+        assertThatExceptionOfType(NewerFormatException.class)
+                .isThrownBy(() -> naite.read(bundle, 1))
+                .satisfies(e -> assertThat(e.bundle()).hasValue(bundle))
+                .withMessageContaining("'named'");
+        update(bundle, "UPDATE naite_head SET content = '\\x00' WHERE bundle_id = ?");
+
+        List<ThrowingCallable> calls = List.of(
+                () -> naite.latest(bundle),
+                () -> naite.read(bundle, 2),
+                () -> naite.diff(bundle, 2, 2),
+                () -> naite.restore(bundle, 2, 2),
+                () -> naite.save(bundle, 2, Map.of("a", "three")));
+        for (ThrowingCallable call : calls) {
+            assertThatExceptionOfType(CorruptedVersionException.class)
+                    .isThrownBy(call)
+                    .satisfies(e -> assertThat(e.bundle()).hasValue(bundle))
+                    .withMessageContaining("'named'");
+        }
     }
 
     /** A new document must not get the number of a row that is deleted in the same statement. */
