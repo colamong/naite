@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.colamong.naite.Changes;
+import io.github.colamong.naite.MutableClock;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
@@ -20,18 +21,24 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -165,28 +172,95 @@ class PostgresTransactionTest {
     @ValueSource(booleans = {true, false})
     void savesInTwoRoundTrips(boolean retention) throws SQLException {
         naite.save(bundle, 0, Map.of("a", "1", "b", "1", "c", "1"));
+
+        List<String> calls = callsOf(retention ? Optional.of(Retention.keepLast(2)) : Optional.empty(), watched ->
+                watched.save(bundle, 1, Map.of("a", "1", "b", "2", "d", "1")));
+
+        assertThat(calls).containsExactly("statement", "statement", "commit while idle");
+        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1", "b", "1", "c", "1"));
+        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "1", "b", "2", "d", "1"));
+    }
+
+    @Test
+    void createsABundleInOneRoundTrip() throws SQLException {
+        List<String> calls = callsOf(Optional.empty(), watched -> watched.save(bundle, 0, Map.of("a", "1")));
+
+        assertThat(calls).containsExactly("statement", "commit while idle");
+        assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(Map.of("a", "1"));
+    }
+
+    @Test
+    void prunesInOneRoundTrip() throws SQLException {
+        for (int version = 0; version < 5; version++) {
+            naite.save(bundle, version, Map.of("a", "" + version));
+        }
+
+        List<String> calls = callsOf(Optional.empty(), watched ->
+                assertThat(watched.prune(bundle, Retention.keepLast(2))).isEqualTo(3));
+
+        assertThat(calls).containsExactly("statement", "commit while idle");
+        assertThat(naite.versions(bundle)).hasSize(2);
+    }
+
+    /**
+     * Records what is sent to the database. A commit while the connection is idle is not: the driver has nothing to do
+     * for it. Everything but statements and commits counts too, because the driver may ask the database for it.
+     */
+    private static List<String> callsOf(Optional<Retention> retention, Consumer<Naite> work) throws SQLException {
+        Set<String> local = Set.of("getAutoCommit", "setAutoCommit", "createArrayOf", "close");
         List<String> calls = new ArrayList<>();
         try (Connection connection = DATABASE.dataSource().getConnection()) {
             int backend = connection.unwrap(PGConnection.class).getBackendPID();
             Connection watched = proxy(Connection.class, (method, args) -> {
-                if (method.getName().equals("prepareStatement")) {
-                    calls.add("statement");
-                }
-                if (method.getName().equals("commit")) {
-                    calls.add("commit while " + currentStateOf(backend));
+                switch (method.getName()) {
+                    case "prepareStatement" -> calls.add("statement");
+                    case "commit" -> calls.add("commit while " + currentStateOf(backend));
+                    default -> {
+                        if (!local.contains(method.getName())) {
+                            calls.add(method.getName());
+                        }
+                    }
                 }
                 return method.getName().equals("close") ? null : method.invoke(connection, args);
             });
             Naite.Builder builder = Naite.jdbc(proxy(DataSource.class, (method, args) -> watched));
-            if (retention) {
-                builder.retention(Retention.keepLast(2));
-            }
-            builder.build().save(bundle, 1, Map.of("a", "1", "b", "2", "d", "1"));
+            retention.ifPresent(builder::retention);
+            work.accept(builder.build());
         }
-        // Nothing is left to do for the last call, so it does not reach the database.
-        assertThat(calls).containsExactly("statement", "statement", "commit while idle");
-        assertThat(naite.read(bundle, 1).documents()).isEqualTo(Map.of("a", "1", "b", "1", "c", "1"));
-        assertThat(naite.read(bundle, 2).documents()).isEqualTo(Map.of("a", "1", "b", "2", "d", "1"));
+        return calls;
+    }
+
+    /** The version that was the latest until the wait began is in the history only afterwards. */
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void pruningSeesTheVersionsThatWereSavedWhileItWaited() throws Exception {
+        MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+        Naite naite = Naite.jdbc(DATABASE.dataSource()).clock(clock).build();
+        naite.save(bundle, 0, Map.of("a", "1"));
+        clock.advance(Duration.ofDays(10));
+        naite.save(bundle, 1, Map.of("a", "2"));
+        try (ExecutorService other = Executors.newSingleThreadExecutor();
+                Connection connection = transaction(Connection.TRANSACTION_READ_COMMITTED)) {
+            naite.on(connection).save(bundle, 2, Map.of("a", "3"));
+            Future<Integer> pruned = other.submit(() -> naite.prune(bundle, Retention.maxAge(Duration.ofDays(1))));
+            while (!someoneWaitsForTheBundle()) {
+                Thread.sleep(1);
+            }
+            connection.commit();
+            assertThat(pruned.get()).isZero(); // Version 1 was the latest until just now.
+        }
+        assertThat(naite.versions(bundle)).hasSize(3);
+    }
+
+    private static boolean someoneWaitsForTheBundle() throws SQLException {
+        try (Connection connection = DATABASE.dataSource().getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery("""
+                        SELECT EXISTS (SELECT FROM pg_stat_activity
+                                        WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%')""")) {
+            result.next();
+            return result.getBoolean(1);
+        }
     }
 
     /** With autosave, only the statement that failed is undone. */
@@ -257,6 +331,7 @@ class PostgresTransactionTest {
             assertThatExceptionOfType(VersionConflictException.class)
                     .isThrownBy(() -> naite.save(bundle, 3, Map.of()));
             assertThat(naite.versions(bundle)).hasSize(5);
+            assertThat(naite.prune(bundle, Retention.keepLast(5).andMaxAge(Duration.ofDays(1)))).isZero();
             for (int version = 4; version <= 8; version++) {
                 assertThat(naite.read(bundle, version).documents())
                         .isEqualTo(Map.of("a", "글 " + (version - 1), "key-" + (version - 1), "\\ ' \" {,}"));

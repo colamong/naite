@@ -36,7 +36,6 @@ public final class PostgresStorage implements BundleStorage {
     private static final char DOCUMENT = 'd';
     private static final char HISTORY = 'h';
 
-    private static final String BUNDLE = "WITH bundle AS MATERIALIZED (SELECT * FROM naite_bundle WHERE name = ?)";
 
     private static final String HEAD_ROWS = """
 
@@ -49,14 +48,21 @@ public final class PostgresStorage implements BundleStorage {
               FROM naite_head
              WHERE bundle_id = (SELECT id FROM bundle)""";
 
-    private static final String LOAD_LATEST = BUNDLE + HEAD_ROWS;
+    private static final String LOAD_LATEST =
+            "WITH bundle AS MATERIALIZED (SELECT * FROM naite_bundle WHERE name = ?)" + HEAD_ROWS;
 
     /**
      * One statement, because at READ COMMITTED two statements can see two different latest versions.
-     * It starts at the nearest keyframe, or at the latest documents if there is none.
+     * It starts at the nearest keyframe, or at the latest documents if there is none. Without the version there is no
+     * bundle either, so that nothing is sent that would not be used.
      */
-    private static final String LOAD_OLD = BUNDLE + """
-            , keyframe AS MATERIALIZED (
+    private static final String LOAD_OLD = """
+            WITH bundle AS MATERIALIZED (
+                SELECT * FROM naite_bundle
+                 WHERE name = ?
+                   AND (head_version = ?
+                        OR EXISTS (SELECT FROM naite_history WHERE bundle_id = naite_bundle.id AND version = ?))
+            ), keyframe AS MATERIALIZED (
                 SELECT version FROM naite_history
                  WHERE bundle_id = (SELECT id FROM bundle) AND version >= ? AND keyframe
                  ORDER BY version LIMIT 1
@@ -110,7 +116,7 @@ public final class PostgresStorage implements BundleStorage {
         try {
             return transactions.write(connection -> {
                 if (expectedVersion == 0) {
-                    return work.apply(PostgresSession.create(connection, bundle));
+                    return work.apply(PostgresSession.create(connection, bundle, transactions.commits()));
                 }
                 PostgresSession session;
                 try {
@@ -143,10 +149,12 @@ public final class PostgresStorage implements BundleStorage {
             return transactions.read(connection -> {
                 String sql = version.isPresent() ? LOAD_OLD : LOAD_LATEST;
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                    statement.setString(1, bundle);
+                    Parameters parameters = new Parameters(statement);
+                    parameters.add(bundle);
                     if (version.isPresent()) {
-                        statement.setLong(2, version.getAsLong());
-                        statement.setLong(3, version.getAsLong());
+                        for (int i = 0; i < 4; i++) {
+                            parameters.add(version.getAsLong());
+                        }
                     }
                     try (ResultSet result = statement.executeQuery()) {
                         return stored(result, version);
@@ -256,7 +264,8 @@ public final class PostgresStorage implements BundleStorage {
     @Override
     public int prune(String bundle, Cutoff cutoff) {
         try {
-            return transactions.write(connection -> PostgresSession.prune(connection, bundle, cutoff));
+            return transactions.write(connection ->
+                    PostgresSession.prune(connection, bundle, cutoff, transactions.commits()));
         } catch (SQLException e) {
             throw new StorageException("cannot prune the bundle", e);
         }

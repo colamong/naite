@@ -9,6 +9,7 @@ import io.github.colamong.naite.StorageContract;
 import io.github.colamong.naite.TestDatabase;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,6 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -50,6 +53,40 @@ class PostgresStorageTest extends StorageContract {
         assertThat(stored.rows().getFirst().version()).isLessThan(131);
         assertThat(stored.rows()).filteredOn(HistoryRow::keyframe).containsExactly(stored.rows().getFirst());
         assertThat(stored.rows().getLast().version()).isEqualTo(1);
+    }
+
+    /** Asking for a version that is gone must not cost as much as reading the bundle. */
+    @Test
+    void sendsNothingForAVersionThatDoesNotExist() {
+        Naite naite = newNaite().build();
+        naite.save(bundle, 0, Map.of("a", "1"));
+        naite.save(bundle, 1, Map.of("a", "2"));
+        naite.save(bundle, 2, Map.of("a", "3"));
+        naite.prune(bundle, Retention.keepLast(2));
+        AtomicLong rows = new AtomicLong();
+        PostgresStorage storage = new PostgresStorage(countingRows(DataSource.class, DATABASE.dataSource(), rows));
+
+        for (long missing : new long[] {1, 4, 0, -1}) {
+            assertThat(storage.load(bundle, OptionalLong.of(missing))).isEmpty();
+        }
+        assertThat(rows).hasValue(0);
+        assertThat(storage.load(bundle, OptionalLong.of(2))).isPresent();
+        assertThat(storage.load(bundle, OptionalLong.of(3))).isPresent();
+        assertThat(rows).hasPositiveValue();
+    }
+
+    /** Counts the rows that the results of {@code target}, or of anything it returns, hand out. */
+    private static <T> T countingRows(Class<T> type, Object target, AtomicLong rows) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (self, method, args) -> {
+            Object result = method.invoke(target, args);
+            if (method.getName().equals("next") && result.equals(true)) {
+                rows.incrementAndGet();
+            }
+            Class<?> returned = method.getReturnType();
+            return result != null && returned.isInterface() && returned.getPackageName().equals("java.sql")
+                    ? countingRows(returned, result, rows)
+                    : result;
+        }));
     }
 
     @Test

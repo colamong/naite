@@ -28,7 +28,7 @@ final class PostgresSession implements WriteSession {
 
     private static final String LOCK = """
             SELECT id, head_version, head_created_at, head_hash, head_author, head_message, next_doc_id,
-                   undo_count, undo_bytes, current_setting('transaction_isolation') = 'serializable' AS serializable
+                   undo_count, undo_bytes, current_setting('transaction_isolation') = 'serializable' AS refused
               FROM naite_bundle
              WHERE name = ?
                FOR UPDATE""";
@@ -55,12 +55,16 @@ final class PostgresSession implements WriteSession {
     private static final String CONTENTS =
             "SELECT doc_id, content FROM naite_head WHERE bundle_id = ? AND doc_id = ANY (?)";
 
-    /** One statement, so that a caller's transaction never keeps a bundle without its documents. */
+    /**
+     * One statement, so that a caller's transaction never keeps a bundle without its documents. It does nothing if the
+     * isolation level is refused, because the commit may already be on its way.
+     */
     private static final String CREATE_BUNDLE = """
             WITH bundle AS (
                 INSERT INTO naite_bundle (head_version, head_created_at, head_hash, head_author, head_message,
                                           next_doc_id, undo_count, undo_bytes, name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+                 WHERE current_setting('transaction_isolation') <> 'serializable'
                 ON CONFLICT (name) DO NOTHING
                 RETURNING id
             ), added AS (
@@ -68,7 +72,8 @@ final class PostgresSession implements WriteSession {
                 SELECT bundle.id, doc.*
                   FROM bundle, unnest(?::int[], ?::text[], ?::bytea[], ?::int[], ?::bytea[]) AS doc
             )
-            SELECT id FROM bundle""";
+            SELECT EXISTS (SELECT FROM bundle) AS created,
+                   current_setting('transaction_isolation') = 'serializable' AS refused""";
 
     private static final String CURRENT_VERSION = "SELECT head_version FROM naite_bundle WHERE name = ?";
 
@@ -96,13 +101,26 @@ final class PostgresSession implements WriteSession {
     /**
      * Versions and times grow together, so everything to delete is older than the first version to keep. By age, that is
      * the version before the first one saved in time, because it was the latest until then.
+     *
+     * <p>It must follow the statement that locks or changes the bundle: joined with the lock, it could miss the versions
+     * that were saved during the wait. It does nothing if the isolation level is refused.
      */
     private static final String PRUNE = """
+            WITH bundle AS (
+                SELECT id, head_version AS version, head_created_at AS created_at
+                  FROM naite_bundle
+                 WHERE name = ? AND current_setting('transaction_isolation') <> 'serializable'
+            )
             DELETE FROM naite_history
-             WHERE bundle_id = ?
-               AND version < GREATEST(?, COALESCE((SELECT version FROM naite_history
-                                                    WHERE bundle_id = ? AND created_at >= ?
-                                                    ORDER BY version LIMIT 1), ?) - 1)""";
+             WHERE bundle_id = (SELECT id FROM bundle)
+               AND version < GREATEST(
+                       (SELECT version FROM bundle) - ? + 1,
+                       COALESCE((SELECT version FROM naite_history
+                                  WHERE bundle_id = (SELECT id FROM bundle) AND created_at >= ?
+                                  ORDER BY version LIMIT 1),
+                                (SELECT CASE WHEN created_at >= ? THEN version ELSE version + 1 END FROM bundle)) - 1)""";
+
+    private static final String COMMIT = ";COMMIT";
 
     private final Connection connection;
     private final String bundle;
@@ -121,25 +139,29 @@ final class PostgresSession implements WriteSession {
     }
 
     /** Starts a bundle. It is inserted by {@link #apply}, which fails if someone else was faster. */
-    static PostgresSession create(Connection connection, String bundle) throws SQLException {
-        refuseSerializable(connection.getTransactionIsolation() == Connection.TRANSACTION_SERIALIZABLE);
-        return new PostgresSession(connection, bundle, false);
+    static PostgresSession create(Connection connection, String bundle, boolean commits) {
+        return new PostgresSession(connection, bundle, commits);
     }
 
-    /** Waits for other writers, then prunes. Returns 0 if the bundle does not exist. */
-    static int prune(Connection connection, String bundle, Cutoff cutoff) throws SQLException {
-        PostgresSession session = new PostgresSession(connection, bundle, false);
-        try (PreparedStatement statement = connection.prepareStatement(LOCK)) {
-            statement.setString(1, bundle);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!session.readHead(result)) {
-                    return 0;
+    /**
+     * Waits for other writers, then prunes. Returns 0 if the bundle does not exist.
+     *
+     * @param commits whether the last statement ends the transaction
+     */
+    static int prune(Connection connection, String bundle, Cutoff cutoff, boolean commits) throws SQLException {
+        String sql = LOCK + ";" + PRUNE + (commits ? COMMIT : "");
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            Parameters parameters = new Parameters(statement);
+            parameters.add(bundle);
+            addPrune(parameters, bundle, cutoff);
+            statement.execute();
+            try (ResultSet result = statement.getResultSet()) {
+                if (result.next()) {
+                    refuseSerializable(result);
                 }
             }
-        }
-        try (PreparedStatement statement = connection.prepareStatement(PRUNE)) {
-            session.addPrune(new Parameters(statement), session.head, cutoff);
-            return statement.executeUpdate();
+            statement.getMoreResults();
+            return statement.getUpdateCount();
         }
     }
 
@@ -175,7 +197,7 @@ final class PostgresSession implements WriteSession {
         if (!result.next()) {
             return false;
         }
-        refuseSerializable(result.getBoolean("serializable"));
+        refuseSerializable(result);
         id = result.getLong("id");
         head = new Head(
                 result.getLong("head_version"),
@@ -204,8 +226,8 @@ final class PostgresSession implements WriteSession {
         }
     }
 
-    private static void refuseSerializable(boolean serializable) {
-        if (serializable) {
+    private static void refuseSerializable(ResultSet result) throws SQLException {
+        if (result.getBoolean("refused")) {
             throw new IllegalStateException(
                     "saving and pruning do not support SERIALIZABLE, whose failures look like version conflicts");
         }
@@ -258,13 +280,16 @@ final class PostgresSession implements WriteSession {
     }
 
     private void createBundle(HeadUpdate update) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(CREATE_BUNDLE)) {
+        try (PreparedStatement statement = connection.prepareStatement(CREATE_BUNDLE + (commits ? COMMIT : ""))) {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
             parameters.add(bundle);
             addInserts(parameters, update.added());
-            try (ResultSet result = statement.executeQuery()) {
-                if (result.next()) {
+            statement.execute();
+            try (ResultSet result = statement.getResultSet()) {
+                result.next();
+                refuseSerializable(result);
+                if (result.getBoolean("created")) {
                     return;
                 }
             }
@@ -286,7 +311,7 @@ final class PostgresSession implements WriteSession {
 
     /** Sends the new version, the pruning and the commit together. If one of them fails, none takes effect. */
     private void replaceHead(HeadUpdate update, Optional<Cutoff> cutoff) throws SQLException {
-        String sql = REPLACE_HEAD + (cutoff.isPresent() ? ";" + PRUNE : "") + (commits ? ";COMMIT" : "");
+        String sql = REPLACE_HEAD + (cutoff.isPresent() ? ";" + PRUNE : "") + (commits ? COMMIT : "");
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
@@ -312,7 +337,7 @@ final class PostgresSession implements WriteSession {
             parameters.add(row.payload());
 
             if (cutoff.isPresent()) {
-                addPrune(parameters, update.head(), cutoff.get());
+                addPrune(parameters, bundle, cutoff.get());
             }
             statement.execute();
         }
@@ -345,11 +370,10 @@ final class PostgresSession implements WriteSession {
         parameters.add(commit.message().orElse(null));
     }
 
-    private void addPrune(Parameters parameters, Head latest, Cutoff cutoff) throws SQLException {
-        parameters.add(id);
-        parameters.add(latest.version() - cutoff.count() + 1);
-        parameters.add(id);
+    private static void addPrune(Parameters parameters, String bundle, Cutoff cutoff) throws SQLException {
+        parameters.add(bundle);
+        parameters.add(cutoff.count());
         parameters.add(cutoff.since());
-        parameters.add(latest.createdAt().isBefore(cutoff.since()) ? latest.version() + 1 : latest.version());
+        parameters.add(cutoff.since());
     }
 }
