@@ -143,6 +143,18 @@ class LineMatcherTest {
     }
 
     @Test
+    void keepsRepeatedLinesAroundManyUniqueLinesThatMoved() {
+        int[] moved = IntStream.range(10, 2510).toArray();
+        int[] before = concat(moved, runs(5000, 1), runs(600, 2));
+        int[] after = concat(runs(600, 3), runs(5000, 1), moved);
+
+        int pairingUpWhatMoved = 2 * (5000 + 600);
+
+        assertThat(changes(compare(before, after))).isLessThan(pairingUpWhatMoved);
+        assertThat(changes(compare(after, before))).isLessThan(pairingUpWhatMoved);
+    }
+
+    @Test
     void pairsUpLongRunsOfTheSameLine() {
         for (int length : new int[] {300, 2000, 10_000}) {
             int[][] blocks = {runs(length, 0), runs(length, 1)};
