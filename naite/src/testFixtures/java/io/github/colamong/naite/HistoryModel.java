@@ -3,7 +3,6 @@ package io.github.colamong.naite;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import io.github.colamong.naite.internal.Differ;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -70,7 +69,7 @@ public final class HistoryModel {
     private void checkDiff(long before, long after) {
         assertThat(naite.diff(bundle, before, after))
                 .as("diff of %d and %d", before, after)
-                .isEqualTo(Differ.diff(before, kept.get(before), after, kept.get(after)));
+                .isEqualTo(BundleDiff.between(kept.get(before), kept.get(after)));
     }
 
     private void save() {

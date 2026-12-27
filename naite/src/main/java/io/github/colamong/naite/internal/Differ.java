@@ -2,7 +2,6 @@ package io.github.colamong.naite.internal;
 
 import com.github.difflib.algorithm.Change;
 import com.github.difflib.algorithm.myers.MyersDiffWithLinearSpace;
-import io.github.colamong.naite.BundleDiff;
 import io.github.colamong.naite.DocumentChange;
 import io.github.colamong.naite.LineChange;
 import java.util.ArrayList;
@@ -13,14 +12,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.TreeMap;
 
-/** Compares versions document by document, and documents line by line. */
+/** Compares sets of documents document by document, and documents line by line. */
 public final class Differ {
 
     private Differ() {}
 
-    public static BundleDiff diff(long before, Map<String, String> old, long after, Map<String, String> current) {
+    /** Returns the documents that differ, sorted by key. The result cannot be modified. */
+    public static SortedMap<String, DocumentChange> diff(Map<String, String> old, Map<String, String> current) {
         TreeMap<String, DocumentChange> changes = new TreeMap<>(Hashes.KEY_ORDER);
         old.forEach((key, text) -> {
             String newer = current.get(key);
@@ -35,7 +36,7 @@ public final class Differ {
                 changes.put(key, new DocumentChange.Added(text));
             }
         });
-        return new BundleDiff(before, after, Collections.unmodifiableSortedMap(changes));
+        return Collections.unmodifiableSortedMap(changes);
     }
 
     public static List<LineChange> lines(String before, String after) {

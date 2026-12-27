@@ -1,6 +1,5 @@
 package io.github.colamong.naite;
 
-import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Edit;
 import io.github.colamong.naite.internal.HeadRepair;
 import io.github.colamong.naite.internal.Limits;
@@ -178,7 +177,8 @@ public final class Naite {
     }
 
     /**
-     * Compares two versions.
+     * Compares two versions. To compare a version with documents that are not saved, use
+     * {@link BundleDiff#between(Map, Map)}.
      *
      * @throws VersionNotFoundException if one of them does not exist or was removed by retention
      */
@@ -188,8 +188,7 @@ public final class Naite {
         Map<Long, Snapshot> snapshots = new HashMap<>(VersionRestorer.restore(load(bundle, older), newer));
         // Reading the older version starts at the nearest keyframe, which may lie before the newer one.
         snapshots.computeIfAbsent(newer, version -> read(bundle, version));
-        return Differ.diff(
-                before, snapshots.get(before).documents(), after, snapshots.get(after).documents());
+        return BundleDiff.between(snapshots.get(before).documents(), snapshots.get(after).documents());
     }
 
     private StoredVersion load(String bundle, long version) {

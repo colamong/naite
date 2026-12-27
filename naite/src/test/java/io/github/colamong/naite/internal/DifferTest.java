@@ -82,21 +82,17 @@ class DifferTest {
 
     @Test
     void sortsDocumentsByTheirUtf8Bytes() {
-        BundleDiff diff = Differ.diff(
-                1,
+        BundleDiff diff = BundleDiff.between(
                 Map.of("same", "s", "removed", "r", "\uFF5Emodified", "1"),
-                2,
                 Map.of("same", "s", "😀added", "a", "\uFF5Emodified", "2"));
 
-        assertThat(diff.before()).isEqualTo(1);
-        assertThat(diff.after()).isEqualTo(2);
         assertThat(diff.changes())
                 .containsExactly(
                         Map.entry("removed", new Removed("r")),
                         Map.entry("\uFF5Emodified", new Modified("1", "2")),
                         Map.entry("😀added", new Added("a")));
-        assertThat(Differ.diff(1, Map.of("a", "1"), 2, Map.of("a", "1")).changes()).isEmpty();
-        assertThat(Differ.diff(1, Map.of("a", "1"), 2, Map.of("a", "1")).toUnifiedDiff()).isEmpty();
+        assertThat(BundleDiff.between(Map.of("a", "1"), Map.of("a", "1")).changes()).isEmpty();
+        assertThat(BundleDiff.between(Map.of("a", "1"), Map.of("a", "1")).toUnifiedDiff()).isEmpty();
     }
 
     @Test
@@ -105,7 +101,7 @@ class DifferTest {
         String after = before.replace("5\n6", "five\n6").replace("20\n", "20");
         Map<String, String> ten = Map.of("a.md", "1\n2\n3\n4\n5\n6\n7\n8\n9\n10");
         Map<String, String> edited = Map.of("a.md", "1\n2\n3\n4\nfive\n6\n7\n8\n9\n10");
-        assertThat(Differ.diff(1, ten, 2, edited).toUnifiedDiff())
+        assertThat(BundleDiff.between(ten, edited).toUnifiedDiff())
                 .isEqualTo("""
                         diff --git a/a.md b/a.md
                         --- a/a.md
@@ -120,7 +116,7 @@ class DifferTest {
                          7
                          8
                         """);
-        assertThat(Differ.diff(1, Map.of("a", before), 2, Map.of("a", after)).toUnifiedDiff())
+        assertThat(BundleDiff.between(Map.of("a", before), Map.of("a", after)).toUnifiedDiff())
                 .contains("@@ -2,7 +2,7 @@\n", "@@ -17,4 +17,4 @@\n")
                 .endsWith("-20\n+20\n\\ No newline at end of file\n");
     }
@@ -158,7 +154,7 @@ class DifferTest {
             Files.writeString(file, document.getValue());
         }
         Path patch = Files.createTempFile("naite", ".patch");
-        Files.writeString(patch, Differ.diff(1, before, 2, after).toUnifiedDiff());
+        Files.writeString(patch, BundleDiff.between(before, after).toUnifiedDiff());
 
         Process git = new ProcessBuilder("git", "apply", "--whitespace=nowarn", patch.toString())
                 .directory(directory.toFile())
@@ -183,7 +179,7 @@ class DifferTest {
 
     @Test
     void writesNamesTheWayGitDoes() {
-        assertThat(Differ.diff(1, Map.of("e mpty", ""), 2, Map.of("e mpty", "text", "c\u0001d\n", "x\n"))
+        assertThat(BundleDiff.between(Map.of("e mpty", ""), Map.of("e mpty", "text", "c\u0001d\n", "x\n"))
                         .toUnifiedDiff())
                 .isEqualTo("""
                         diff --git "a/c\\001d\\n" "b/c\\001d\\n"
