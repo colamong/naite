@@ -195,7 +195,7 @@ documents saved. The [raw results](bench/results), the [setup](docs/design.md) (
 `./gradlew :bench:run --args="versus"` runs it again.
 
 **Size** of one bundle with its whole history, indexes and dead rows included, on average over 50 bundles. The tables are vacuumed
-whenever autovacuum would be due; [without any vacuum](#limits) naite takes several times more:
+whenever autovacuum would be due; [without any vacuum](#limits) naite took 1.7 to 22 times as much, depending on the history:
 
 | History | Bundle | Versions | naite | JSON copies, compressed | JaVers | Envers |
 |---|---|---|---|---|---|---|
@@ -225,14 +225,16 @@ to 10,000 calls, and from at least 1,000 for slower contenders; the raw results 
 | langchain4j search engines, 6.5 KB | **685** (921) / 1,182 | 964 (1,211) / 749 | **983** / 1,062 | 67 / 64 | **263** / 471 |
 | OpenTelemetry instrumentation changelog, 426 KB | **15,753** (16,703) / 18,317 | **572** (832) / 791 | 1,658 / 801 | 78 / 74 | 2,707 / 1,969 |
 
-**naite wins 10 of 20**. With the cache turned off it wins 4 and ties 1. One of the 6 that it no longer wins is noise: reading any
-version at 6.5 KB does not use the cache, but took 1,094 that time. We had set out to win all 20. It is slowest for old versions of a
-single large document, where many small differences have to be applied one after another. The lists differ by 1 to 5 microseconds.
+**naite wins 10 of 20**. With the cache turned off it wins 4 and ties 1. Two of these changes are noise, because
+neither read uses the cache: the tie, the list at 49 KB, and the loss in reading any version at 6.5 KB, which took 1,094 that time.
+We had set out to win all 20. It is slowest for old versions of a single large document, where many small differences have to be
+applied one after another. The lists differ by 1 to 5 microseconds.
 
-The cache helps because this benchmark reads the same 10 bundles over and over. For an application that reads a bundle only now
-and then, expect the number in parentheses. At 541 KB and 426 KB, the text of 10 bundles takes about 10.6 and 8.1 MB by naite's own
-estimate, more than the 8 MB that the default leaves for reading. We did not count hits, but the 99th percentile there is most
-likely a read whose text had to be decompressed again, and the median one that had not:
+The cache helps because this benchmark reads the same 10 bundles over and over. The numbers in parentheses are the same
+benchmark without the cache. We did not measure bundles that are read only now and then. At 541 KB and 426 KB, the text of 10
+bundles takes about 10.6 and 8.1 MB by naite's own estimate, more than the 8 MB that the default leaves for reading. We did not
+count hits, but the 99th percentile there is most likely a read whose text had to be decompressed again, and the median one that
+had not:
 
 | Reading the latest version, median | 541 KB | 49 KB | 6.5 KB | 426 KB |
 |---|---|---|---|---|
@@ -243,7 +245,9 @@ likely a read whose text had to be decompressed again, and the median one that h
 Other programs were running on the machine, and we did not measure how much they disturbed whom. All contenders take turns in
 short rounds. We ran the benchmark twice and show the first run, as we had decided before. Some times differ a lot between
 the two, for everyone: saving at 426 KB took 3,140 / 3,813 in the second, and reading the latest version at 6.5 KB 90 / 79.
-In the second run naite won 11, and 8 with the cache off. One of the 20 pairs changed sides: the list at 49 KB.
+In the second run naite won 11, and 8 with the cache off. With the cache on, one of the 20 pairs changed sides, the list at 49 KB; with it off,
+four did. The numbers without the cache moved a lot too: reading the latest version at 541 KB went from 1,319 to 2,879, and
+saving at 49 KB from 3,033 to 520.
 
 **Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: naite saves 1.81 times as many
 versions per second at 541 KB and 2.21 times at 49 KB, but only 0.73 times at 6.5 KB. With the cache off, when a save needs one
@@ -269,7 +273,8 @@ helps.
   `bundle()`. A `NewerFormatException` is most likely not damage: a newer naite saved that version. Upgrade instead of repairing.
 - **Not readable in SQL.** Documents are stored compressed, so `psql` shows bytes. Use naite to read them.
 - **Vacuum matters.** A save replaces the latest documents, and PostgreSQL reclaims the old rows later. A bundle that is saved
-  much faster than autovacuum runs takes several times more space; the raw results include sizes without any vacuum.
+  much faster than autovacuum runs takes more space: 1.7 to 22 times as much in our histories without any vacuum. The raw results
+  include these sizes.
 - **Clocks.** If a server with a clock far ahead saves once, `max-age` removes the versions after it late. Use `max-versions` too.
 - **Native code.** Compression uses [zstd-jni](https://github.com/luben/zstd-jni), which has to support your platform.
 - **Names stay.** Saving an empty bundle and pruning to one version removes all content, but the name of the bundle remains.
