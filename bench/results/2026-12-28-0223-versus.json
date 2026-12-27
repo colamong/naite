@@ -1,0 +1,2402 @@
+{
+  "suite" : "versus",
+  "quick" : false,
+  "measuredAt" : "2026-12-28T02:23:05.803881",
+  "environment" : {
+    "commit" : "v0.3.0-14-g980241d",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "naite" : 908.287,
+    "opponent" : "javers-by-property",
+    "opponentValue" : 1081.343,
+    "ratio" : 0.8399619732129399,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "naite" : 1543.167,
+    "opponent" : "envers-validity",
+    "opponentValue" : 1230.847,
+    "ratio" : 1.2537439665531134,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "naite" : 81.279,
+    "opponent" : "envers-validity",
+    "opponentValue" : 79.551,
+    "ratio" : 1.0217219142436926,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "naite" : 2553.855,
+    "opponent" : "envers-validity",
+    "opponentValue" : 1871.871,
+    "ratio" : 1.3643327985742606,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "naite" : 2441.215,
+    "opponent" : "envers-default",
+    "opponentValue" : 2594.815,
+    "ratio" : 0.940805028489507,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "naite" : 68.223,
+    "opponent" : "javers-by-property",
+    "opponentValue" : 184.703,
+    "ratio" : 0.3693659550738212,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "naite" : 474.367,
+    "opponent" : "envers-validity",
+    "opponentValue" : 431.359,
+    "ratio" : 1.0997034952325095,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "naite" : 77.951,
+    "opponent" : "javers-by-document",
+    "opponentValue" : 75.519,
+    "ratio" : 1.03220381625816,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "naite" : 351.231,
+    "opponent" : "envers-validity",
+    "opponentValue" : 498.431,
+    "ratio" : 0.7046732647046432,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "naite" : 2156.543,
+    "opponent" : "envers-default",
+    "opponentValue" : 2768.895,
+    "ratio" : 0.7788460739753584,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "naite" : 963.583,
+    "opponent" : "javers-by-property",
+    "opponentValue" : 748.543,
+    "ratio" : 1.287278085560883,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "naite" : 982.527,
+    "opponent" : "envers-validity",
+    "opponentValue" : 1061.887,
+    "ratio" : 0.925265117663179,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "naite" : 66.623,
+    "opponent" : "envers-default",
+    "opponentValue" : 64.383,
+    "ratio" : 1.0347917928645762,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "naite" : 263.167,
+    "opponent" : "envers-validity",
+    "opponentValue" : 471.295,
+    "ratio" : 0.5583912411546907,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "naite" : 684.543,
+    "opponent" : "envers-default",
+    "opponentValue" : 1181.695,
+    "ratio" : 0.5792890720532794,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "naite" : 572.415,
+    "opponent" : "javers-by-property",
+    "opponentValue" : 790.527,
+    "ratio" : 0.7240929152324967,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "naite" : 1657.855,
+    "opponent" : "envers-validity",
+    "opponentValue" : 800.767,
+    "ratio" : 2.0703338174525174,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "naite" : 77.951,
+    "opponent" : "javers-by-document",
+    "opponentValue" : 73.599,
+    "ratio" : 1.059131238196171,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "naite" : 2707.455,
+    "opponent" : "envers-validity",
+    "opponentValue" : 1969.151,
+    "ratio" : 1.3749351878042873,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : false
+  }, {
+    "criterion" : 12,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "naite" : 15753.215,
+    "opponent" : "envers-validity",
+    "opponentValue" : 18317.311,
+    "ratio" : 0.8600178814455899,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 80.959,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 908.287,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "naite-no-cache",
+    "value" : 959.487,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "naite-no-cache",
+    "value" : 1318.911,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-document",
+    "value" : 844.287,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-document",
+    "value" : 1099.775,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-property",
+    "value" : 842.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-property",
+    "value" : 1081.343,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "envers-default",
+    "value" : 857.599,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "envers-default",
+    "value" : 1106.943,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p50",
+    "contender" : "envers-validity",
+    "value" : 858.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest p99",
+    "contender" : "envers-validity",
+    "value" : 1093.631,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read latest samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 1131.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 1543.167,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "naite-no-cache",
+    "value" : 1127.423,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "naite-no-cache",
+    "value" : 1535.999,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-document",
+    "value" : 7135.231,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-document",
+    "value" : 10854.399,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-document",
+    "value" : 2676.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-property",
+    "value" : 14082.047,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-property",
+    "value" : 38305.791,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-property",
+    "value" : 1242.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "envers-default",
+    "value" : 1127.423,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "envers-default",
+    "value" : 1541.119,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p50",
+    "contender" : "envers-validity",
+    "value" : 881.151,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version p99",
+    "contender" : "envers-validity",
+    "value" : 1230.847,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "read any version samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p50",
+    "contender" : "naite",
+    "value" : 62.975,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "contender" : "naite",
+    "value" : 81.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 62.847,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 80.575,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-document",
+    "value" : 60.479,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-document",
+    "value" : 84.351,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-property",
+    "value" : 60.543,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-property",
+    "value" : 87.615,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p50",
+    "contender" : "envers-default",
+    "value" : 59.071,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "contender" : "envers-default",
+    "value" : 81.983,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p50",
+    "contender" : "envers-validity",
+    "value" : 57.343,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions p99",
+    "contender" : "envers-validity",
+    "value" : 79.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "list versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p50",
+    "contender" : "naite",
+    "value" : 1497.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "contender" : "naite",
+    "value" : 2553.855,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 1487.871,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 2506.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-document",
+    "value" : 8130.559,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-document",
+    "value" : 15450.111,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-document",
+    "value" : 2587.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-property",
+    "value" : 42795.007,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-property",
+    "value" : 74055.679,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-property",
+    "value" : 1000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-default",
+    "value" : 2033.663,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-default",
+    "value" : 2562.047,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-default",
+    "value" : 9987.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-validity",
+    "value" : 1437.695,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-validity",
+    "value" : 1871.871,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p50",
+    "contender" : "naite",
+    "value" : 713.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "contender" : "naite",
+    "value" : 2441.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p50",
+    "contender" : "naite-no-cache",
+    "value" : 885.247,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "contender" : "naite-no-cache",
+    "value" : 2723.839,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p50",
+    "contender" : "javers-by-document",
+    "value" : 1671.167,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "contender" : "javers-by-document",
+    "value" : 7725.055,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save samples",
+    "contender" : "javers-by-document",
+    "value" : 8088.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p50",
+    "contender" : "javers-by-property",
+    "value" : 1596.415,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "contender" : "javers-by-property",
+    "value" : 7127.039,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save samples",
+    "contender" : "javers-by-property",
+    "value" : 8565.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p50",
+    "contender" : "envers-default",
+    "value" : 825.855,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "contender" : "envers-default",
+    "value" : 2594.815,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p50",
+    "contender" : "envers-validity",
+    "value" : 1065.983,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save p99",
+    "contender" : "envers-validity",
+    "value" : 4313.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "save samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 35.359,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 68.223,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "naite-no-cache",
+    "value" : 169.727,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "naite-no-cache",
+    "value" : 222.207,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-document",
+    "value" : 150.271,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-document",
+    "value" : 188.159,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-property",
+    "value" : 150.143,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-property",
+    "value" : 184.703,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "envers-default",
+    "value" : 156.799,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "envers-default",
+    "value" : 202.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p50",
+    "contender" : "envers-validity",
+    "value" : 156.671,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest p99",
+    "contender" : "envers-validity",
+    "value" : 219.135,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read latest samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 244.735,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 474.367,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "naite-no-cache",
+    "value" : 244.351,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "naite-no-cache",
+    "value" : 460.543,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-document",
+    "value" : 997.887,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-document",
+    "value" : 2615.295,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-property",
+    "value" : 670.207,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-property",
+    "value" : 1779.711,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "envers-default",
+    "value" : 258.815,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "envers-default",
+    "value" : 550.399,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p50",
+    "contender" : "envers-validity",
+    "value" : 201.983,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version p99",
+    "contender" : "envers-validity",
+    "value" : 431.359,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "read any version samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p50",
+    "contender" : "naite",
+    "value" : 56.735,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "contender" : "naite",
+    "value" : 77.951,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 56.927,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 75.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-document",
+    "value" : 56.511,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-document",
+    "value" : 75.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-property",
+    "value" : 56.383,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-property",
+    "value" : 75.967,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p50",
+    "contender" : "envers-default",
+    "value" : 58.559,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "contender" : "envers-default",
+    "value" : 86.463,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p50",
+    "contender" : "envers-validity",
+    "value" : 58.655,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions p99",
+    "contender" : "envers-validity",
+    "value" : 80.063,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "list versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p50",
+    "contender" : "naite",
+    "value" : 252.031,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "contender" : "naite",
+    "value" : 351.231,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 250.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 343.039,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-document",
+    "value" : 1203.199,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-document",
+    "value" : 2820.095,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-property",
+    "value" : 1434.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-property",
+    "value" : 2455.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-default",
+    "value" : 385.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-default",
+    "value" : 609.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-validity",
+    "value" : 299.519,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-validity",
+    "value" : 498.431,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p50",
+    "contender" : "naite",
+    "value" : 143.743,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "contender" : "naite",
+    "value" : 2156.543,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p50",
+    "contender" : "naite-no-cache",
+    "value" : 250.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "contender" : "naite-no-cache",
+    "value" : 3033.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p50",
+    "contender" : "javers-by-document",
+    "value" : 306.943,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "contender" : "javers-by-document",
+    "value" : 7167.999,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p50",
+    "contender" : "javers-by-property",
+    "value" : 316.159,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "contender" : "javers-by-property",
+    "value" : 8626.175,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p50",
+    "contender" : "envers-default",
+    "value" : 216.447,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "contender" : "envers-default",
+    "value" : 2768.895,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p50",
+    "contender" : "envers-validity",
+    "value" : 233.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save p99",
+    "contender" : "envers-validity",
+    "value" : 4329.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "save samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 116.031,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 963.583,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "naite-no-cache",
+    "value" : 196.479,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "naite-no-cache",
+    "value" : 1211.391,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-document",
+    "value" : 129.407,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-document",
+    "value" : 832.511,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-property",
+    "value" : 122.431,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-property",
+    "value" : 748.543,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "envers-default",
+    "value" : 140.287,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "envers-default",
+    "value" : 774.143,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p50",
+    "contender" : "envers-validity",
+    "value" : 147.839,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest p99",
+    "contender" : "envers-validity",
+    "value" : 875.007,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read latest samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 113.791,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 982.527,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "naite-no-cache",
+    "value" : 112.831,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "naite-no-cache",
+    "value" : 1093.631,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-document",
+    "value" : 1010.175,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-document",
+    "value" : 6590.463,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-document",
+    "value" : 9364.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-property",
+    "value" : 1266.687,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-property",
+    "value" : 6275.071,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-property",
+    "value" : 9288.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "envers-default",
+    "value" : 373.247,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "envers-default",
+    "value" : 2635.775,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p50",
+    "contender" : "envers-validity",
+    "value" : 99.839,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version p99",
+    "contender" : "envers-validity",
+    "value" : 1061.887,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "read any version samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p50",
+    "contender" : "naite",
+    "value" : 47.071,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "contender" : "naite",
+    "value" : 66.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 48.383,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 66.495,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-document",
+    "value" : 49.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-document",
+    "value" : 73.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-property",
+    "value" : 49.023,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-property",
+    "value" : 72.383,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p50",
+    "contender" : "envers-default",
+    "value" : 47.615,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "contender" : "envers-default",
+    "value" : 64.383,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p50",
+    "contender" : "envers-validity",
+    "value" : 48.607,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions p99",
+    "contender" : "envers-validity",
+    "value" : 66.623,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "list versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p50",
+    "contender" : "naite",
+    "value" : 146.175,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "contender" : "naite",
+    "value" : 263.167,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 146.431,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 260.735,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-document",
+    "value" : 1445.887,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-document",
+    "value" : 2279.423,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-property",
+    "value" : 3043.327,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-property",
+    "value" : 4767.743,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-property",
+    "value" : 6684.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-default",
+    "value" : 877.567,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-default",
+    "value" : 1103.871,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-validity",
+    "value" : 250.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-validity",
+    "value" : 471.295,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p50",
+    "contender" : "naite",
+    "value" : 166.655,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "contender" : "naite",
+    "value" : 684.543,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p50",
+    "contender" : "naite-no-cache",
+    "value" : 226.687,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "contender" : "naite-no-cache",
+    "value" : 920.575,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p50",
+    "contender" : "javers-by-document",
+    "value" : 1167.359,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "contender" : "javers-by-document",
+    "value" : 2945.023,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p50",
+    "contender" : "javers-by-property",
+    "value" : 1211.391,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "contender" : "javers-by-property",
+    "value" : 2588.671,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p50",
+    "contender" : "envers-default",
+    "value" : 371.199,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "contender" : "envers-default",
+    "value" : 1181.695,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p50",
+    "contender" : "envers-validity",
+    "value" : 2545.663,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save p99",
+    "contender" : "envers-validity",
+    "value" : 6623.231,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "save samples",
+    "contender" : "envers-validity",
+    "value" : 7022.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "naite",
+    "value" : 75.007,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "naite",
+    "value" : 572.415,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "naite-no-cache",
+    "value" : 521.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "naite-no-cache",
+    "value" : 831.999,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-document",
+    "value" : 588.287,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-document",
+    "value" : 791.551,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "javers-by-property",
+    "value" : 590.335,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "javers-by-property",
+    "value" : 790.527,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "envers-default",
+    "value" : 591.871,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "envers-default",
+    "value" : 804.863,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p50",
+    "contender" : "envers-validity",
+    "value" : 598.015,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest p99",
+    "contender" : "envers-validity",
+    "value" : 845.311,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read latest samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "naite",
+    "value" : 937.983,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "naite",
+    "value" : 1657.855,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "naite-no-cache",
+    "value" : 931.327,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "naite-no-cache",
+    "value" : 1652.735,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-document",
+    "value" : 1332.223,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-document",
+    "value" : 1710.079,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "javers-by-property",
+    "value" : 46694.399,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "javers-by-property",
+    "value" : 97058.815,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version samples",
+    "contender" : "javers-by-property",
+    "value" : 1000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "envers-default",
+    "value" : 836.095,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "envers-default",
+    "value" : 1197.055,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p50",
+    "contender" : "envers-validity",
+    "value" : 609.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version p99",
+    "contender" : "envers-validity",
+    "value" : 800.767,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "read any version samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p50",
+    "contender" : "naite",
+    "value" : 56.383,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "contender" : "naite",
+    "value" : 77.951,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 63.615,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 81.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-document",
+    "value" : 53.503,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-document",
+    "value" : 73.599,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-document",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p50",
+    "contender" : "javers-by-property",
+    "value" : 53.695,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "contender" : "javers-by-property",
+    "value" : 74.687,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions samples",
+    "contender" : "javers-by-property",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p50",
+    "contender" : "envers-default",
+    "value" : 57.727,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "contender" : "envers-default",
+    "value" : 78.143,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions samples",
+    "contender" : "envers-default",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p50",
+    "contender" : "envers-validity",
+    "value" : 58.847,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions p99",
+    "contender" : "envers-validity",
+    "value" : 81.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "list versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p50",
+    "contender" : "naite",
+    "value" : 1403.903,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "contender" : "naite",
+    "value" : 2707.455,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions samples",
+    "contender" : "naite",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p50",
+    "contender" : "naite-no-cache",
+    "value" : 1420.287,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "contender" : "naite-no-cache",
+    "value" : 2727.935,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions samples",
+    "contender" : "naite-no-cache",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-document",
+    "value" : 2594.815,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-document",
+    "value" : 4362.239,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-document",
+    "value" : 7488.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p50",
+    "contender" : "javers-by-property",
+    "value" : 122879.999,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "contender" : "javers-by-property",
+    "value" : 189267.967,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions samples",
+    "contender" : "javers-by-property",
+    "value" : 1000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-default",
+    "value" : 1861.631,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-default",
+    "value" : 2598.911,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-default",
+    "value" : 9942.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p50",
+    "contender" : "envers-validity",
+    "value" : 1317.887,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions p99",
+    "contender" : "envers-validity",
+    "value" : 1969.151,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "compare two versions samples",
+    "contender" : "envers-validity",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p50",
+    "contender" : "naite",
+    "value" : 2834.431,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "contender" : "naite",
+    "value" : 15753.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save samples",
+    "contender" : "naite",
+    "value" : 4732.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p50",
+    "contender" : "naite-no-cache",
+    "value" : 3041.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "contender" : "naite-no-cache",
+    "value" : 16703.487,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save samples",
+    "contender" : "naite-no-cache",
+    "value" : 4497.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p50",
+    "contender" : "javers-by-document",
+    "value" : 4718.591,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "contender" : "javers-by-document",
+    "value" : 27017.215,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save samples",
+    "contender" : "javers-by-document",
+    "value" : 2707.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p50",
+    "contender" : "javers-by-property",
+    "value" : 4997.119,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "contender" : "javers-by-property",
+    "value" : 26738.687,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save samples",
+    "contender" : "javers-by-property",
+    "value" : 2669.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p50",
+    "contender" : "envers-default",
+    "value" : 3297.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "contender" : "envers-default",
+    "value" : 18612.223,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save samples",
+    "contender" : "envers-default",
+    "value" : 4158.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p50",
+    "contender" : "envers-validity",
+    "value" : 3565.567,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save p99",
+    "contender" : "envers-validity",
+    "value" : 18317.311,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "save samples",
+    "contender" : "envers-validity",
+    "value" : 3990.0,
+    "unit" : "times"
+  } ]
+}

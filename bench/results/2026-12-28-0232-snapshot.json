@@ -1,0 +1,116 @@
+{
+  "suite" : "snapshot",
+  "quick" : false,
+  "measuredAt" : "2026-12-28T02:32:25.392897",
+  "environment" : {
+    "commit" : "v0.3.0-14-g980241d",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 5,
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p99",
+    "naite" : 4206.591,
+    "opponent" : "100 versions",
+    "opponentValue" : 4362.239,
+    "ratio" : 0.9643192406468332,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  }, {
+    "criterion" : 5,
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p99",
+    "naite" : 2299.903,
+    "opponent" : "100 versions",
+    "opponentValue" : 2160.639,
+    "ratio" : 1.064455006134759,
+    "atLeast" : false,
+    "limit" : 1.5,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p50",
+    "contender" : "100 versions",
+    "value" : 3305.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p99",
+    "contender" : "100 versions",
+    "value" : 4362.239,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version samples",
+    "contender" : "100 versions",
+    "value" : 5999.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p50",
+    "contender" : "1000 versions",
+    "value" : 1738.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version p99",
+    "contender" : "1000 versions",
+    "value" : 4206.591,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "any version samples",
+    "contender" : "1000 versions",
+    "value" : 9993.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p50",
+    "contender" : "100 versions",
+    "value" : 1399.807,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p99",
+    "contender" : "100 versions",
+    "value" : 2160.639,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions samples",
+    "contender" : "100 versions",
+    "value" : 10000.0,
+    "unit" : "times"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p50",
+    "contender" : "1000 versions",
+    "value" : 1327.103,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions p99",
+    "contender" : "1000 versions",
+    "value" : 2299.903,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/",
+    "metric" : "same versions samples",
+    "contender" : "1000 versions",
+    "value" : 9986.0,
+    "unit" : "times"
+  } ]
+}

@@ -1,0 +1,271 @@
+{
+  "suite" : "snapshot",
+  "quick" : false,
+  "measuredAt" : "2026-12-28T03:39:49.136325",
+  "environment" : {
+    "commit" : "v0.3.0-14-g980241d",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 6,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second",
+    "naite" : 4263.385018577492,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 2353.9042112015786,
+    "ratio" : 1.8111973283743759,
+    "atLeast" : true,
+    "limit" : 0.7,
+    "passed" : true
+  }, {
+    "criterion" : 6,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second",
+    "naite" : 28509.25456184559,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 12874.567742423586,
+    "ratio" : 2.21438537838466,
+    "atLeast" : true,
+    "limit" : 0.7,
+    "passed" : true
+  }, {
+    "criterion" : 6,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second",
+    "naite" : 29390.176514189086,
+    "opponent" : "snapshot-zstd",
+    "opponentValue" : 40537.040878008345,
+    "ratio" : 0.7250202747318313,
+    "atLeast" : true,
+    "limit" : 0.7,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second",
+    "contender" : "naite",
+    "value" : 4263.385018577492,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, slowest run",
+    "contender" : "naite",
+    "value" : 3917.694498289441,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, fastest run",
+    "contender" : "naite",
+    "value" : 5313.618196993121,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second",
+    "contender" : "naite-no-cache",
+    "value" : 3981.598598683912,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, slowest run",
+    "contender" : "naite-no-cache",
+    "value" : 3406.60928314112,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, fastest run",
+    "contender" : "naite-no-cache",
+    "value" : 4442.5455879038645,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second",
+    "contender" : "snapshot-text",
+    "value" : 1640.1865148550248,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, slowest run",
+    "contender" : "snapshot-text",
+    "value" : 1034.6374950001232,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, fastest run",
+    "contender" : "snapshot-text",
+    "value" : 1749.5884918066856,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second",
+    "contender" : "snapshot-zstd",
+    "value" : 2353.9042112015786,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, slowest run",
+    "contender" : "snapshot-zstd",
+    "value" : 1771.176381835262,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "saves per second, fastest run",
+    "contender" : "snapshot-zstd",
+    "value" : 2722.7047002013014,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second",
+    "contender" : "naite",
+    "value" : 28509.25456184559,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, slowest run",
+    "contender" : "naite",
+    "value" : 19666.593451075863,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, fastest run",
+    "contender" : "naite",
+    "value" : 29729.51598880833,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second",
+    "contender" : "naite-no-cache",
+    "value" : 17644.331654569272,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, slowest run",
+    "contender" : "naite-no-cache",
+    "value" : 11727.838085317548,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, fastest run",
+    "contender" : "naite-no-cache",
+    "value" : 18750.288338283503,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second",
+    "contender" : "snapshot-text",
+    "value" : 11777.149987668223,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, slowest run",
+    "contender" : "snapshot-text",
+    "value" : 5249.088263358374,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, fastest run",
+    "contender" : "snapshot-text",
+    "value" : 13176.041311355339,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second",
+    "contender" : "snapshot-zstd",
+    "value" : 12874.567742423586,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, slowest run",
+    "contender" : "snapshot-zstd",
+    "value" : 8749.664823829331,
+    "unit" : "/s"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "saves per second, fastest run",
+    "contender" : "snapshot-zstd",
+    "value" : 15419.665682872701,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second",
+    "contender" : "naite",
+    "value" : 29390.176514189086,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, slowest run",
+    "contender" : "naite",
+    "value" : 13467.305010997974,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, fastest run",
+    "contender" : "naite",
+    "value" : 33567.75953726376,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second",
+    "contender" : "naite-no-cache",
+    "value" : 19670.247932791088,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, slowest run",
+    "contender" : "naite-no-cache",
+    "value" : 13196.902073644402,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, fastest run",
+    "contender" : "naite-no-cache",
+    "value" : 23346.831169653153,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second",
+    "contender" : "snapshot-text",
+    "value" : 36892.33877287033,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, slowest run",
+    "contender" : "snapshot-text",
+    "value" : 34510.82557379386,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, fastest run",
+    "contender" : "snapshot-text",
+    "value" : 39504.43101568205,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second",
+    "contender" : "snapshot-zstd",
+    "value" : 40537.040878008345,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, slowest run",
+    "contender" : "snapshot-zstd",
+    "value" : 38638.70748068453,
+    "unit" : "/s"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "saves per second, fastest run",
+    "contender" : "snapshot-zstd",
+    "value" : 43181.24175474092,
+    "unit" : "/s"
+  } ]
+}

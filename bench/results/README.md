@@ -1,7 +1,31 @@
 # Raw results
 
 Every full run is kept, including the ones that turned out worse. The numbers in the top-level README come from commit
-`71e4c8e`. Its library code is the same as in 0.3.0:
+`980241d`, except for the size, which comes from `f7f6eb7`. Only the benchmark differs between the two:
+
+| File | Measured |
+|---|---|
+| `2026-12-28-040406-versus.json` | size, against JaVers and Envers |
+| `2026-12-28-0200-versus.json` | reading and comparing after removing old versions |
+| `2026-12-28-0223-versus.json` | speed, against JaVers and Envers |
+| `2026-12-28-0223-snapshot.json` | size, against JSON copies |
+| `2026-12-28-0230-snapshot.json` | reading, against JSON copies |
+| `2026-12-28-0232-snapshot.json` | reading with 100 and with 1,000 versions |
+| `2026-12-28-0339-snapshot.json` | saving in parallel, against JSON copies |
+| `2026-12-28-0401-versus.json` | speed again, only to see which comparisons change sides |
+
+As before, the README shows the first speed run. naite won 10 of the 20 comparisons in it and 11 in the second.
+
+The size was measured again because its first result is lost. File names only had minutes, and the retention run finished
+in the same minute and replaced the file. Names now have seconds. The lost run had printed the same median, 12% of the smaller
+opponent, and naite took 47% instead of 50% in the history where it does worst.
+
+Other programs used the machine during these runs. The load average was between 3 and 19 on 15 cores when they started, and part of
+that is the benchmark itself.
+
+## 2026-12-27
+
+The README of 0.3.0 was updated with the numbers from commit `71e4c8e`. Its library code is the same as in 0.3.0:
 
 | File | Measured |
 |---|---|

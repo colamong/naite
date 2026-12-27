@@ -118,8 +118,10 @@ What you have saved already stays readable and can be restored. Without Spring, 
 on the builder. naite does not limit how often someone may call you.
 
 **You can run as many servers as you like.** What a server remembers is only a guess: the database checks it in the same
-statement that reads or saves, so another server's version is never missed or overwritten. Inside a transaction of yours naite
-remembers nothing, and a save takes two round trips to the database instead of one. Without Spring, call `headCacheBytes`.
+statement that reads or saves, so another server's version is never missed or overwritten. Inside a transaction of yours the
+cache only spares decompressing the latest version, and a save takes two round trips to the database instead of one. Half of the
+memory is for reading and holds plain text: a byte per character in a document that is all ASCII, two in any other. Without
+Spring, call `headCacheBytes`.
 
 #### When should old versions go?
 
@@ -187,8 +189,8 @@ depends on the plan, and the data lives on their side.
 
 ## Numbers
 
-Measured with 0.3.0 on 2026-12-27: histories of real documentation from open source projects, on one machine, with the same
-PostgreSQL for everyone. JaVers and Envers got the setup that favours them: one entity for each document, and only changed
+Measured with the code of 0.4.0 on 2026-12-28: histories of real documentation from open source projects, on one machine, with
+the same PostgreSQL for everyone. JaVers and Envers got the setup that favours them: one entity for each document, and only changed
 documents saved. The [raw results](bench/results), the [setup](docs/design.md) (Korean) and all code are here;
 `./gradlew :bench:run --args="versus"` runs it again.
 
@@ -197,41 +199,50 @@ documents saved. The [raw results](bench/results), the [setup](docs/design.md) (
 | History | Bundle | Versions | naite | JSON copies, compressed | JaVers | Envers |
 |---|---|---|---|---|---|---|
 | langchain4j tutorials | 541 KB | 100 | **527 KB** | 13.7 MB | 5.7 MB | 5.5 MB |
-| Spring Batch reference | 505 KB | 100 | **399 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
-| OpenTelemetry instrumentation, all docs | 278 KB | 100 | **191 KB** | 5.8 MB | 439 KB | 422 KB |
-| OpenTelemetry instrumentation, contributing guide | 107 KB | 100 | **115 KB** | 3.4 MB | 900 KB | 858 KB |
-| Spring Batch, step chapter | 84 KB | 28 | **80 KB** | 683 KB | 268 KB | 243 KB |
-| OpenTelemetry Java docs | 49 KB | 100 | **72 KB** | 1.7 MB | 171 KB | 162 KB |
-| langchain4j image models | 15 KB | 70 | **48 KB** | 353 KB | 500 KB | 438 KB |
+| Spring Batch reference | 505 KB | 100 | **392 KB** | 13.8 MB | 1.6 MB | 1.5 MB |
+| OpenTelemetry instrumentation, all docs | 278 KB | 100 | **209 KB** | 5.8 MB | 439 KB | 422 KB |
+| OpenTelemetry instrumentation, contributing guide | 107 KB | 100 | **110 KB** | 3.4 MB | 900 KB | 858 KB |
+| Spring Batch, step chapter | 84 KB | 28 | **82 KB** | 683 KB | 268 KB | 243 KB |
+| OpenTelemetry Java docs | 49 KB | 100 | **71 KB** | 1.7 MB | 171 KB | 162 KB |
+| langchain4j image models | 15 KB | 70 | **49 KB** | 353 KB | 500 KB | 438 KB |
 | langchain4j search engines | 6.5 KB | 52 | **28 KB** | 150 KB | 295 KB | 239 KB |
-| OpenTelemetry instrumentation changelog | 426 KB | 100 | **347 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
-| OpenTelemetry Java changelog | 253 KB | 100 | **263 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
+| OpenTelemetry instrumentation changelog | 426 KB | 100 | **346 KB** | 7.2 MB | 10.9 MB | 10.8 MB |
+| OpenTelemetry Java changelog | 253 KB | 100 | **264 KB** | 5.2 MB | 7.8 MB | 7.6 MB |
 
-naite takes 3% to 45% of the smaller of JaVers and Envers, 13% in the median.
+naite takes 3% to 50% of the smaller of JaVers and Envers, 12% in the median.
 
 **Speed**, 99th percentile in microseconds, as `naite / faster of JaVers and Envers`. Lower is better, bold is a win for naite.
+In parentheses is naite with `naite.head-cache` turned off, where that makes a difference.
 Comparing means finding the changed documents and loading their text, not computing the changed lines. Each number comes from up
 to 10,000 calls, and from at least 1,000 for slower contenders; the raw results list the counts.
 
 | History | Save | Read latest | Read any | List | Compare |
 |---|---|---|---|---|---|
-| langchain4j tutorials, 541 KB | 3,254 / 3,172 | 1,361 / 1,111 | 1,890 / 1,394 | 209 / 194 | 3,127 / 2,353 |
-| OpenTelemetry Java docs, 49 KB | **422 / 460** | 389 / 314 | 500 / 454 | **73 / 74** | **336 / 473** |
-| langchain4j search engines, 6.5 KB | **344 / 420** | 71 / 50 | **166 / 183** | **61 / 61** | **257 / 466** |
-| OpenTelemetry instrumentation changelog, 426 KB | 4,993 / 3,144 | 624 / 598 | 1,264 / 656 | 75 / 68 | 2,210 / 1,399 |
+| langchain4j tutorials, 541 KB | **2,441** (2,724) / 2,595 | **908** (1,319) / 1,081 | 1,543 / 1,231 | 81 / 80 | 2,554 / 1,872 |
+| OpenTelemetry Java docs, 49 KB | **2,157** (3,033) / 2,769 | **68** (222) / 185 | 474 / 431 | 78 / 76 | **351** / 498 |
+| langchain4j search engines, 6.5 KB | **685** (921) / 1,182 | 964 (1,211) / 749 | **983** / 1,062 | 67 / 64 | **263** / 471 |
+| OpenTelemetry instrumentation changelog, 426 KB | **15,753** (16,703) / 18,317 | **572** (832) / 791 | 1,658 / 801 | 78 / 74 | 2,707 / 1,969 |
 
-**naite wins 7 of 20**, one of them by less than a tenth of a microsecond. It is slower at reading the latest version, because it
-decompresses and checks the hash of every document. It is slowest for old versions of a single large document, where many small
-differences have to be applied one after another. We had set out to win all 20.
+**naite wins 10 of 20**, and 5 with the cache turned off. We had set out to win all 20. It is slowest for old versions of a
+single large document, where many small differences have to be applied one after another. The lists differ by 1 to 5 microseconds.
 
-We ran the same benchmark twice and show the first run. naite won 8 in the second, and 5 of the 20 pairs changed sides: the
-latest version at 541 KB and 426 KB, and the list at 541, 49 and 6.5 KB. The save at 426 KB lost both times, but by much less in
-the second run: 3,074 / 2,968. naite won both times at comparing and saving at 49 and 6.5 KB, and at reading any version at 6.5 KB.
-Two earlier runs that day were distorted by a macOS setting, and we [discarded them](bench/results/README.md).
+The cache helps because this benchmark reads the same 10 bundles over and over. An application that reads a bundle only now and
+then gets the number in parentheses. At 541 KB and 426 KB, the text of 10 bundles did not quite fit into the 8 MB that the default
+leaves for reading, so the 99th percentile there is a read that naite did not remember. The median shows one that it did:
 
-**Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: naite saves
-1.72 times as many versions per second at 541 KB and 1.31 times at 49 KB, but only 0.51 times at 6.5 KB. A save needs one more
-round trip to the database than a plain insert, which weighs most when there is little to write.
+| Reading the latest version, median | 541 KB | 49 KB | 6.5 KB | 426 KB |
+|---|---|---|---|---|
+| naite | 81 | 35 | 116 | 75 |
+| naite, cache off | 960 | 170 | 197 | 522 |
+| faster of JaVers and Envers | 843 | 150 | 122 | 588 |
+
+Other programs were running on the machine, and the numbers for 6.5 KB and for saving at 426 KB suffered most. Every contender takes
+turns in short rounds, so this hits all of them. We ran the benchmark twice and show the first run, as we had decided
+before. naite won 11 in the second, 8 with the cache off. One of the 20 pairs changed sides: the list at 49 KB.
+
+**Saving in parallel**, 16 connections and 64 bundles, compared with compressed JSON copies: naite saves 1.81 times as many
+versions per second at 541 KB and 2.21 times at 49 KB, but only 0.73 times at 6.5 KB. With the cache off, when a save needs one
+more round trip to the database, it is 1.69, 1.37 and 0.49 times.
 
 Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of random damage to stored rows without one wrong answer, and
 10,000 races of 32 writers for the same bundle.
