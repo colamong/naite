@@ -1,22 +1,30 @@
 package io.github.colamong.naite;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import io.github.colamong.naite.DocumentChange.Added;
 import io.github.colamong.naite.DocumentChange.Modified;
 import io.github.colamong.naite.DocumentChange.Removed;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 class BundleDiffTest {
@@ -37,6 +45,51 @@ class BundleDiffTest {
                         Map.entry("edited", new Modified("old\n", "new\n")),
                         Map.entry("extra", new Added("e")));
         assertThat(naite.versions("b")).hasSize(1);
+    }
+
+    @Test
+    void printsKeysWithoutText() {
+        assertThat(NAITE.diff(Map.of("a", "secret"), Map.of("b", "secret"))).hasToString("BundleDiff[changes=2 [a, b]]");
+        Map<String, String> many = IntStream.range(10, 25).boxed().collect(Collectors.toMap(i -> "k" + i, i -> "secret"));
+        assertThat(NAITE.diff(many, Map.of()))
+                .hasToString("BundleDiff[changes=15 [k10, k11, k12, k13, k14, k15, k16, k17, k18, k19, ...]]");
+    }
+
+    @Test
+    void doesNotChangeWithTheMapItWasMadeFrom() {
+        SortedMap<String, DocumentChange> changes = new TreeMap<>(Map.of("a", new Added("1")));
+        BundleDiff diff = new BundleDiff(changes);
+        changes.clear();
+
+        assertThat(diff.changes()).containsOnlyKeys("a");
+        assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> diff.changes().clear());
+    }
+
+    @Test
+    void doesNotChangeWithTheListsItWasMadeFrom() {
+        List<String> lines = new ArrayList<>(List.of("a\n"));
+        LineChange change = new LineChange(LineChange.Type.REPLACE, 1, lines, 1, lines);
+        lines.clear();
+
+        assertThat(change.before()).containsExactly("a\n");
+        assertThat(change.after()).containsExactly("a\n");
+    }
+
+    @Test
+    void refusesNullWhereItIsMade() {
+        SortedMap<String, DocumentChange> withNull = new TreeMap<>();
+        withNull.put("a", null);
+        List<ThrowingCallable> calls = List.of(
+                () -> new BundleDiff(null),
+                () -> new BundleDiff(withNull),
+                () -> new Added(null),
+                () -> new Removed(null),
+                () -> new Modified(null, ""),
+                () -> new Modified("", null),
+                () -> new LineChange(null, 1, List.of(), 1, List.of()),
+                () -> new LineChange(LineChange.Type.INSERT, 1, null, 1, List.of()),
+                () -> new LineChange(LineChange.Type.INSERT, 1, List.of(), 1, null));
+        assertThat(calls).allSatisfy(call -> assertThatNullPointerException().isThrownBy(call));
     }
 
     @Test

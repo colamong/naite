@@ -10,7 +10,9 @@ import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.BundleStorage;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -35,6 +37,18 @@ class NaiteTest {
         assertThat(loads).hasValue(1);
         assertThat(naite.diff("b", 5, 1).changes()).containsOnlyKeys("a");
         assertThat(loads).hasValue(2);
+    }
+
+    /** A snapshot in a log must not write the documents there. */
+    @Test
+    void printsASnapshotWithoutText() {
+        Instant time = Instant.parse("2026-01-01T00:00:00Z");
+        Naite naite = Naite.inMemory().clock(Clock.fixed(time, ZoneOffset.UTC)).build();
+        naite.save("b", 0, Map.of("a.md", "secret"), Commit.by("kim").message("first"));
+
+        assertThat(naite.latest("b").orElseThrow())
+                .hasToString("Snapshot[version=1, createdAt=2026-01-01T00:00:00Z, author=kim, message=first,"
+                        + " documents=1 [a.md]]");
     }
 
     @Test

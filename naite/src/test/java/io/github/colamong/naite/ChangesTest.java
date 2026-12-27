@@ -29,6 +29,14 @@ class ChangesTest {
         assertThatIllegalArgumentException().isThrownBy(() -> Changes.builder().remove(null));
     }
 
+    /** Whole documents do not belong in a log. */
+    @Test
+    void printsKeysWithoutText() {
+        Changes changes = Changes.builder().put("a", "secret").put("b", "secret").remove("c").build();
+
+        assertThat(changes).hasToString("Changes[puts=2 [a, b], removals=1 [c]]");
+    }
+
     @Test
     void isNotAffectedByReusingTheBuilder() {
         Changes.Builder builder = Changes.builder().put("a", "1");

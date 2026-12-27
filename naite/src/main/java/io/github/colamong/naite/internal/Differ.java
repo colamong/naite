@@ -5,7 +5,6 @@ import io.github.colamong.naite.LineChange;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -20,7 +19,7 @@ public final class Differ {
 
     private Differ() {}
 
-    /** Returns the documents that differ, sorted by key. The result cannot be modified. */
+    /** Returns the documents that differ, sorted by key. */
     public static SortedMap<String, DocumentChange> diff(Map<String, String> old, Map<String, String> current) {
         TreeMap<String, DocumentChange> changes = new TreeMap<>(Hashes.KEY_ORDER);
         old.forEach((key, text) -> {
@@ -36,7 +35,7 @@ public final class Differ {
                 changes.put(key, new DocumentChange.Added(text));
             }
         });
-        return Collections.unmodifiableSortedMap(changes);
+        return changes;
     }
 
     public static List<LineChange> lines(String before, String after) {
@@ -83,9 +82,9 @@ public final class Differ {
                 changes.add(new LineChange(
                         type,
                         i + 1,
-                        List.copyOf(before.subList(i, endBefore)),
+                        before.subList(i, endBefore),
                         j + 1,
-                        List.copyOf(after.subList(j, endAfter))));
+                        after.subList(j, endAfter)));
             }
             i = endBefore + 1; // The next line is the same on both sides.
             j = endAfter + 1;

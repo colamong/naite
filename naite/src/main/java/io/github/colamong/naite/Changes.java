@@ -1,5 +1,6 @@
 package io.github.colamong.naite;
 
+import io.github.colamong.naite.internal.Keys;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,6 +28,12 @@ public final class Changes {
 
     public Set<String> removals() {
         return removals;
+    }
+
+    /** Names the documents without their text. */
+    @Override
+    public String toString() {
+        return "Changes[puts=" + Keys.summary(puts.keySet()) + ", removals=" + Keys.summary(removals) + "]";
     }
 
     public static final class Builder {
