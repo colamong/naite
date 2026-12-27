@@ -1,12 +1,11 @@
 package io.github.colamong.naite.memory;
 
 import io.github.colamong.naite.Commit;
-import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
-import io.github.colamong.naite.internal.Expiry;
 import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.ContentHint;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -90,13 +89,13 @@ public final class InMemoryStorage implements BundleStorage {
     }
 
     @Override
-    public synchronized int prune(String bundle, Retention retention, Instant now) {
+    public synchronized int prune(String bundle, Cutoff cutoff) {
         Bundle current = bundles.get(bundle);
         if (current == null) {
             return 0;
         }
         Session session = new Session(current);
-        int removed = session.prune(retention, now);
+        int removed = session.prune(cutoff);
         bundles.put(bundle, session.bundle);
         return removed;
     }
@@ -146,29 +145,30 @@ public final class InMemoryStorage implements BundleStorage {
         }
 
         @Override
-        public void apply(HeadUpdate update, Optional<Retention> retention, Instant now) {
+        public void apply(HeadUpdate update, Optional<Cutoff> cutoff) {
             Map<Integer, HeadContent> docs = new TreeMap<>(bundle.docs());
             update.removals().forEach(docs::remove);
-            update.upserts().forEach(content -> docs.put(content.doc().id(), content));
+            Stream.concat(update.added().stream(), update.changed().stream())
+                    .forEach(content -> docs.put(content.doc().id(), content));
             NavigableMap<Long, HistoryRow> history = new TreeMap<>(bundle.history());
             update.superseded().ifPresent(row -> history.put(row.version(), row));
             bundle = new Bundle(update.head(), docs, history);
-            retention.ifPresent(policy -> prune(policy, now));
+            cutoff.ifPresent(this::prune);
         }
 
-        private int prune(Retention retention, Instant now) {
-            Instant start = Expiry.start(retention, now);
-            long firstSavedSince = bundle.history().values().stream()
-                    .filter(row -> !row.createdAt().isBefore(start))
+        private int prune(Cutoff cutoff) {
+            Head head = head();
+            long firstByCount = head.version() - cutoff.count() + 1;
+            long firstSavedInTime = bundle.history().values().stream()
+                    .filter(row -> !row.createdAt().isBefore(cutoff.since()))
                     .mapToLong(HistoryRow::version)
                     .findFirst()
-                    .orElse(Expiry.firstSavedSince(start, head()));
-            long firstByCount =
-                    retention.count().isPresent() ? head().version() - retention.count().getAsInt() + 1 : 0;
+                    .orElse(head.createdAt().isBefore(cutoff.since()) ? head.version() + 1 : head.version());
+            // The version before that one was the latest until then.
             NavigableMap<Long, HistoryRow> kept =
-                    new TreeMap<>(bundle.history().tailMap(Math.max(firstByCount, firstSavedSince - 1), true));
+                    new TreeMap<>(bundle.history().tailMap(Math.max(firstByCount, firstSavedInTime - 1), true));
             int removed = bundle.history().size() - kept.size();
-            bundle = new Bundle(head(), bundle.docs(), kept);
+            bundle = new Bundle(head, bundle.docs(), kept);
             return removed;
         }
     }

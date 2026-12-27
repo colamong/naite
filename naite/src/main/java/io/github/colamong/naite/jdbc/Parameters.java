@@ -3,6 +3,8 @@ package io.github.colamong.naite.jdbc;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
@@ -37,8 +39,10 @@ final class Parameters {
         statement.setBytes(++last, value);
     }
 
+    /** The driver sends a time that is too early for PostgreSQL as {@code -infinity}. */
     void add(Instant value) throws SQLException {
-        statement.setObject(++last, value.atOffset(ZoneOffset.UTC));
+        boolean tooEarly = value.isBefore(LocalDateTime.MIN.toInstant(ZoneOffset.UTC)); // Then even Java cannot convert it.
+        statement.setObject(++last, tooEarly ? OffsetDateTime.MIN : value.atOffset(ZoneOffset.UTC));
     }
 
     void addTexts(List<String> values) throws SQLException {

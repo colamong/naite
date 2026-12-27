@@ -1,7 +1,7 @@
 package io.github.colamong.naite.internal;
 
 import io.github.colamong.naite.Commit;
-import io.github.colamong.naite.Retention;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -28,7 +28,7 @@ public final class HeadRepair {
 
     /** Saves {@code edit}, which must name the whole bundle, as a new version and returns the version. */
     public static long save(
-            WriteSession session, Edit edit, Commit commit, Optional<Retention> retention, Instant now) {
+            WriteSession session, Edit edit, Commit commit, Optional<Cutoff> cutoff, Instant now) {
         Limits.bundleSize(edit.puts().values().stream().mapToLong(raw -> raw.length).sum());
         Head head = session.head();
         List<HeadDoc> old = session.docs();
@@ -68,7 +68,7 @@ public final class HeadRepair {
                 nextDocId,
                 0,
                 0);
-        session.apply(new HeadUpdate(next, added, oldIds, Optional.of(superseded)), retention, now);
+        session.apply(new HeadUpdate(next, added, List.of(), oldIds, Optional.of(superseded)), cutoff);
         return next.version();
     }
 

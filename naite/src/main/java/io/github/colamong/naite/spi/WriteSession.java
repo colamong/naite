@@ -1,7 +1,5 @@
 package io.github.colamong.naite.spi;
 
-import io.github.colamong.naite.Retention;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -20,9 +18,8 @@ public interface WriteSession {
     Map<Integer, byte[]> contents(Collection<Integer> docIds);
 
     /**
-     * Writes the new version, then removes the versions that {@code retention} does not keep, as
-     * {@link BundleStorage#prune} does.
+     * Writes the new version, then removes older versions as {@link BundleStorage#prune} does.
      * This is the last call of a write, so a storage may make the changes visible right away.
      */
-    void apply(HeadUpdate update, Optional<Retention> retention, Instant now);
+    void apply(HeadUpdate update, Optional<Cutoff> cutoff);
 }

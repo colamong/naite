@@ -1,10 +1,8 @@
 package io.github.colamong.naite.spi;
 
-import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
 import java.sql.Connection;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -35,15 +33,10 @@ public interface BundleStorage {
     List<VersionInfo> versions(String bundle, long fromVersion, int limit);
 
     /** Lists the names of bundles that come after {@code after}, in the sort order of the storage. */
-    default List<String> bundles(String after, int limit) {
-        throw new UnsupportedOperationException("this storage does not list bundles");
-    }
+    List<String> bundles(String after, int limit);
 
-    /**
-     * Removes the versions that {@code retention} does not keep and returns how many there were. The age of a version counts
-     * from {@code createdAt} of the next one.
-     */
-    int prune(String bundle, Retention retention, Instant now);
+    /** Removes the versions beyond {@code cutoff} and returns how many there were, or 0 if the bundle does not exist. */
+    int prune(String bundle, Cutoff cutoff);
 
     /** Returns a storage that works inside the caller's transaction. */
     default BundleStorage on(Connection connection) {

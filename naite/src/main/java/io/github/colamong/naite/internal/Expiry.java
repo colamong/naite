@@ -1,36 +1,29 @@
 package io.github.colamong.naite.internal;
 
 import io.github.colamong.naite.Retention;
-import io.github.colamong.naite.spi.Head;
+import io.github.colamong.naite.spi.Cutoff;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-/**
- * Turns a retention age into a point in time.
- *
- * <p>A version gets old from the moment the next one replaced it, which is when the next one was saved. So the versions to
- * keep start with the one before the first that was saved since {@link #start}.
- */
+/** Turns a retention into what it means at one moment, so that no storage has to interpret it. */
 public final class Expiry {
 
     private Expiry() {}
 
-    /** Versions replaced before this moment are too old. It is in microseconds, like the times of the versions. */
-    public static Instant start(Retention retention, Instant now) {
-        if (retention.age().isEmpty()) {
-            return Instant.MIN;
-        }
+    public static Cutoff cutoff(Retention retention, Instant now) {
+        return new Cutoff(
+                retention.count().orElse(Integer.MAX_VALUE),
+                retention.age().map(age -> before(now, age)).orElse(Instant.MIN));
+    }
+
+    /** In microseconds, like the times of the versions. Otherwise a version that was just replaced could be too old. */
+    private static Instant before(Instant now, Duration age) {
         try {
-            return now.truncatedTo(ChronoUnit.MICROS)
-                    .minus(retention.age().get().truncatedTo(ChronoUnit.MICROS));
+            return now.truncatedTo(ChronoUnit.MICROS).minus(age.truncatedTo(ChronoUnit.MICROS));
         } catch (DateTimeException | ArithmeticException e) {
             return Instant.MIN; // The age reaches back before Instant.MIN.
         }
-    }
-
-    /** The first version saved since {@code start} if no older version was, or the next one to come. */
-    public static long firstSavedSince(Instant start, Head latest) {
-        return latest.createdAt().isBefore(start) ? latest.version() + 1 : latest.version();
     }
 }

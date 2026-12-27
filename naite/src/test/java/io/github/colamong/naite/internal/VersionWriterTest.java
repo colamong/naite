@@ -15,7 +15,6 @@ import io.github.colamong.naite.spi.HeadDoc;
 import io.github.colamong.naite.spi.HeadUpdate;
 import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -171,8 +170,8 @@ class VersionWriterTest {
             Head head = session.head();
             HeadContent changed = change.apply(victim);
             List<Integer> replaced = changed.doc().id() == victim.doc().id() ? List.of() : List.of(victim.doc().id());
-            HeadUpdate update = new HeadUpdate(head, List.of(changed), replaced, Optional.empty());
-            session.apply(update, Optional.empty(), Instant.EPOCH);
+            HeadUpdate update = new HeadUpdate(head, List.of(), List.of(changed), replaced, Optional.empty());
+            session.apply(update, Optional.empty());
             return null;
         });
     }

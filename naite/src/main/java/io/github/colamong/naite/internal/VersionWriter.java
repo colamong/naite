@@ -2,7 +2,7 @@ package io.github.colamong.naite.internal;
 
 import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.CorruptedVersionException;
-import io.github.colamong.naite.Retention;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -44,16 +44,16 @@ public final class VersionWriter {
         }
     }
 
-    /** Saves {@code edit} as a new version, prunes the bundle, and returns the version. */
+    /** Saves {@code edit} as a new version, removes the versions beyond {@code cutoff}, and returns the version. */
     public static long save(
             WriteSession session,
             Edit edit,
             SizeLimits limits,
             Commit commit,
-            Optional<Retention> retention,
+            Optional<Cutoff> cutoff,
             Instant now) {
         try (DocCodec codec = new DocCodec()) {
-            return new VersionWriter(session, codec).save(edit, limits, commit, retention, now);
+            return new VersionWriter(session, codec).save(edit, limits, commit, cutoff, now);
         }
     }
 
@@ -72,7 +72,7 @@ public final class VersionWriter {
     }
 
     private long save(
-            Edit edit, SizeLimits limits, Commit commit, Optional<Retention> retention, Instant now) {
+            Edit edit, SizeLimits limits, Commit commit, Optional<Cutoff> cutoff, Instant now) {
         Collection<String> removals = removals(edit);
         Map<String, byte[]> hashes = new HashMap<>();
         docs.forEach((key, doc) -> hashes.put(key, doc.hash()));
@@ -91,19 +91,19 @@ public final class VersionWriter {
         requireFits(limits, written, removals);
 
         int nextDocId = head.nextDocId();
-        List<HeadContent> upserts = new ArrayList<>();
-        List<Integer> added = new ArrayList<>();
+        List<HeadContent> added = new ArrayList<>();
+        List<HeadContent> changed = new ArrayList<>();
         for (Map.Entry<String, byte[]> entry : written.entrySet()) {
             String key = entry.getKey();
             byte[] raw = entry.getValue();
             HeadDoc old = docs.get(key);
             int id = old == null ? nextDocId : old.id();
+            byte[] content = codec.full(raw);
+            HeadDoc doc = new HeadDoc(id, key, hashes.get(key), raw.length, content.length);
+            (old == null ? added : changed).add(new HeadContent(doc, content));
             if (old == null) {
                 nextDocId = Math.incrementExact(nextDocId);
-                added.add(id);
             }
-            byte[] content = codec.full(raw);
-            upserts.add(new HeadContent(new HeadDoc(id, key, hashes.get(key), raw.length, content.length), content));
         }
 
         boolean first = head.version() == 0;
@@ -127,7 +127,7 @@ public final class VersionWriter {
                 delta ? head.undoCount() + 1 : 0,
                 delta ? head.undoBytes() + superseded.orElseThrow().payload().length : 0);
         List<Integer> removedIds = removals.stream().map(key -> docs.get(key).id()).toList();
-        session.apply(new HeadUpdate(next, upserts, removedIds, superseded), retention, now);
+        session.apply(new HeadUpdate(next, added, changed, removedIds, superseded), cutoff);
         return next.version();
     }
 
@@ -192,7 +192,7 @@ public final class VersionWriter {
     }
 
     private List<UndoPayload.Entry> wayBack(
-            Map<String, byte[]> written, Collection<String> removals, List<Integer> added) {
+            Map<String, byte[]> written, Collection<String> removals, List<HeadContent> added) {
         List<HeadDoc> lost = new ArrayList<>();
         written.keySet().stream().filter(docs::containsKey).map(docs::get).forEach(lost::add);
         removals.stream().map(docs::get).forEach(lost::add);
@@ -214,7 +214,7 @@ public final class VersionWriter {
                 entries.add(new UndoPayload.Entry.Delta(doc.id(), raw.length, delta));
             }
         }
-        added.forEach(id -> entries.add(new UndoPayload.Entry.Absent(id)));
+        added.forEach(content -> entries.add(new UndoPayload.Entry.Absent(content.doc().id())));
         return entries;
     }
 

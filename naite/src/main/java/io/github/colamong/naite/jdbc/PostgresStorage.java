@@ -1,12 +1,12 @@
 package io.github.colamong.naite.jdbc;
 
 import io.github.colamong.naite.Commit;
-import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.ContentHint;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -254,9 +254,9 @@ public final class PostgresStorage implements BundleStorage {
     }
 
     @Override
-    public int prune(String bundle, Retention retention, Instant now) {
+    public int prune(String bundle, Cutoff cutoff) {
         try {
-            return transactions.write(connection -> PostgresSession.prune(connection, bundle, retention, now));
+            return transactions.write(connection -> PostgresSession.prune(connection, bundle, cutoff));
         } catch (SQLException e) {
             throw new StorageException("cannot prune the bundle", e);
         }

@@ -1,16 +1,15 @@
 package io.github.colamong.naite.spring;
 
-import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.jdbc.PostgresStorage;
 import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.ContentHint;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.StoredVersion;
 import io.github.colamong.naite.spi.WriteSession;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -78,8 +77,8 @@ final class SpringConnectionStorage implements BundleStorage {
     }
 
     @Override
-    public int prune(String bundle, Retention retention, Instant now) {
-        return call(joined -> joined.prune(bundle, retention, now));
+    public int prune(String bundle, Cutoff cutoff) {
+        return call(joined -> joined.prune(bundle, cutoff));
     }
 
     @Override

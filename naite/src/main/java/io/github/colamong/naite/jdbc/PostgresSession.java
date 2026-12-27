@@ -1,11 +1,10 @@
 package io.github.colamong.naite.jdbc;
 
 import io.github.colamong.naite.Commit;
-import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.VersionConflictException;
-import io.github.colamong.naite.internal.Expiry;
 import io.github.colamong.naite.spi.ContentHint;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.Head;
 import io.github.colamong.naite.spi.HeadContent;
 import io.github.colamong.naite.spi.HeadDoc;
@@ -23,8 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /** One write. The bundle row is locked, or does not exist yet. */
 final class PostgresSession implements WriteSession {
@@ -107,9 +104,6 @@ final class PostgresSession implements WriteSession {
                                                     WHERE bundle_id = ? AND created_at >= ?
                                                     ORDER BY version LIMIT 1), ?) - 1)""";
 
-    /** PostgreSQL knows no time before 4713 BC. */
-    private static final Instant EARLIEST = Instant.parse("-4711-01-01T00:00:00Z");
-
     private final Connection connection;
     private final String bundle;
     private final boolean commits;
@@ -133,7 +127,7 @@ final class PostgresSession implements WriteSession {
     }
 
     /** Waits for other writers, then prunes. Returns 0 if the bundle does not exist. */
-    static int prune(Connection connection, String bundle, Retention retention, Instant now) throws SQLException {
+    static int prune(Connection connection, String bundle, Cutoff cutoff) throws SQLException {
         PostgresSession session = new PostgresSession(connection, bundle, false);
         try (PreparedStatement statement = connection.prepareStatement(LOCK)) {
             statement.setString(1, bundle);
@@ -144,7 +138,7 @@ final class PostgresSession implements WriteSession {
             }
         }
         try (PreparedStatement statement = connection.prepareStatement(PRUNE)) {
-            session.addPrune(new Parameters(statement), session.head, retention, now);
+            session.addPrune(new Parameters(statement), session.head, cutoff);
             return statement.executeUpdate();
         }
     }
@@ -251,12 +245,12 @@ final class PostgresSession implements WriteSession {
     }
 
     @Override
-    public void apply(HeadUpdate update, Optional<Retention> retention, Instant now) {
+    public void apply(HeadUpdate update, Optional<Cutoff> cutoff) {
         try {
             if (id == null) {
                 createBundle(update); // Its only version is the latest, so there is nothing to prune.
             } else {
-                replaceHead(update, retention, now);
+                replaceHead(update, cutoff);
             }
         } catch (SQLException e) {
             throw new StorageException("cannot write the new version", e);
@@ -268,7 +262,7 @@ final class PostgresSession implements WriteSession {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
             parameters.add(bundle);
-            addInserts(parameters, update.upserts());
+            addInserts(parameters, update.added());
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
                     return;
@@ -291,8 +285,8 @@ final class PostgresSession implements WriteSession {
     }
 
     /** Sends the new version, the pruning and the commit together. If one of them fails, none takes effect. */
-    private void replaceHead(HeadUpdate update, Optional<Retention> retention, Instant now) throws SQLException {
-        String sql = REPLACE_HEAD + (retention.isPresent() ? ";" + PRUNE : "") + (commits ? ";COMMIT" : "");
+    private void replaceHead(HeadUpdate update, Optional<Cutoff> cutoff) throws SQLException {
+        String sql = REPLACE_HEAD + (cutoff.isPresent() ? ";" + PRUNE : "") + (commits ? ";COMMIT" : "");
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             Parameters parameters = new Parameters(statement);
             addHead(parameters, update.head());
@@ -301,19 +295,12 @@ final class PostgresSession implements WriteSession {
             parameters.add(id);
             parameters.addIntegers(update.removals().stream());
 
-            Set<Integer> existing = docs.stream().map(HeadDoc::id).collect(Collectors.toSet());
-            List<HeadContent> changed = update.upserts().stream()
-                    .filter(content -> existing.contains(content.doc().id()))
-                    .toList();
-            parameters.addIntegers(changed.stream().map(content -> content.doc().id()));
-            addContents(parameters, changed);
+            parameters.addIntegers(update.changed().stream().map(content -> content.doc().id()));
+            addContents(parameters, update.changed());
             parameters.add(id);
 
-            List<HeadContent> added = update.upserts().stream()
-                    .filter(content -> !existing.contains(content.doc().id()))
-                    .toList();
             parameters.add(id);
-            addInserts(parameters, added);
+            addInserts(parameters, update.added());
 
             HistoryRow row = update.superseded().orElseThrow();
             parameters.add(id);
@@ -324,8 +311,8 @@ final class PostgresSession implements WriteSession {
             parameters.add(row.keyframe());
             parameters.add(row.payload());
 
-            if (retention.isPresent()) {
-                addPrune(parameters, update.head(), retention.get(), now);
+            if (cutoff.isPresent()) {
+                addPrune(parameters, update.head(), cutoff.get());
             }
             statement.execute();
         }
@@ -358,12 +345,11 @@ final class PostgresSession implements WriteSession {
         parameters.add(commit.message().orElse(null));
     }
 
-    private void addPrune(Parameters parameters, Head latest, Retention retention, Instant now) throws SQLException {
-        Instant start = Expiry.start(retention, now);
+    private void addPrune(Parameters parameters, Head latest, Cutoff cutoff) throws SQLException {
         parameters.add(id);
-        parameters.add(retention.count().isPresent() ? latest.version() - retention.count().getAsInt() + 1 : 0L);
+        parameters.add(latest.version() - cutoff.count() + 1);
         parameters.add(id);
-        parameters.add(start.isBefore(EARLIEST) ? EARLIEST : start);
-        parameters.add(Expiry.firstSavedSince(start, latest));
+        parameters.add(cutoff.since());
+        parameters.add(latest.createdAt().isBefore(cutoff.since()) ? latest.version() + 1 : latest.version());
     }
 }

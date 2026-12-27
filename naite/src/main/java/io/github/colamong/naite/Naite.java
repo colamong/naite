@@ -2,6 +2,7 @@ package io.github.colamong.naite;
 
 import io.github.colamong.naite.internal.Differ;
 import io.github.colamong.naite.internal.Edit;
+import io.github.colamong.naite.internal.Expiry;
 import io.github.colamong.naite.internal.HeadRepair;
 import io.github.colamong.naite.internal.Limits;
 import io.github.colamong.naite.internal.SizeLimits;
@@ -11,9 +12,11 @@ import io.github.colamong.naite.jdbc.PostgresSchema;
 import io.github.colamong.naite.jdbc.PostgresStorage;
 import io.github.colamong.naite.memory.InMemoryStorage;
 import io.github.colamong.naite.spi.BundleStorage;
+import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.StoredVersion;
 import java.sql.Connection;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -128,8 +131,10 @@ public final class Naite {
             throw new IllegalArgumentException("a bundle without versions cannot be repaired");
         }
         Edit edit = Edit.replace(encode(state));
-        return storage.write(bundle, expectedVersion, edit.hint(), session ->
-                HeadRepair.save(session, edit, commit, retention, clock.instant()));
+        return storage.write(bundle, expectedVersion, edit.hint(), session -> {
+            Instant now = clock.instant();
+            return HeadRepair.save(session, edit, commit, cutoff(now), now);
+        });
     }
 
     /** Reads the latest version, or nothing if the bundle does not exist. */
@@ -161,11 +166,7 @@ public final class Naite {
         return storage.versions(bundle, fromVersion, limit);
     }
 
-    /**
-     * Lists the names of all bundles, sorted.
-     *
-     * @throws UnsupportedOperationException if a storage of your own does not support it
-     */
+    /** Lists the names of all bundles, sorted. */
     public List<String> bundles() {
         return bundles("", Integer.MAX_VALUE);
     }
@@ -174,7 +175,6 @@ public final class Naite {
      * Lists at most {@code limit} names of bundles, sorted, starting with the first one after {@code after}.
      *
      * @param after the last name of the previous page, or an empty string for the first page
-     * @throws UnsupportedOperationException if a storage of your own does not support it
      */
     public List<String> bundles(String after, int limit) {
         if (after == null || !after.isEmpty()) {
@@ -256,7 +256,7 @@ public final class Naite {
         if (retention == null) {
             throw new IllegalArgumentException("retention must not be null");
         }
-        return storage.prune(bundle, retention, clock.instant());
+        return storage.prune(bundle, Expiry.cutoff(retention, clock.instant()));
     }
 
     /**
@@ -282,8 +282,14 @@ public final class Naite {
         if (expectedVersion < 0) {
             throw new IllegalArgumentException("expected version must not be negative");
         }
-        return storage.write(bundle, expectedVersion, edit.hint(), session ->
-                VersionWriter.save(session, edit, limits, commit, retention, clock.instant()));
+        return storage.write(bundle, expectedVersion, edit.hint(), session -> {
+            Instant now = clock.instant();
+            return VersionWriter.save(session, edit, limits, commit, cutoff(now), now);
+        });
+    }
+
+    private Optional<Cutoff> cutoff(Instant now) {
+        return retention.map(kept -> Expiry.cutoff(kept, now));
     }
 
     private static Map<String, byte[]> encode(Map<String, String> documents) {
