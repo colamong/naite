@@ -72,6 +72,17 @@ public final class InMemoryStorage implements BundleStorage {
     }
 
     @Override
+    public List<HistoryRow> history(String bundle, long fromVersion, int limit) {
+        Bundle current = bundles.get(bundle);
+        if (current == null || !current.history().containsKey(fromVersion)) {
+            return List.of();
+        }
+        return current.history().headMap(fromVersion, true).descendingMap().values().stream()
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
     public List<VersionInfo> versions(String bundle, long fromVersion, int limit) {
         Bundle current = bundles.get(bundle);
         if (current == null) {

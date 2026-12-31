@@ -10,6 +10,7 @@ import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Retention;
 import io.github.colamong.naite.StorageException;
 import io.github.colamong.naite.TestDatabase;
+import io.github.colamong.naite.spi.BundleStorage;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -289,11 +290,23 @@ class NaiteAutoConfigurationTest {
                 assertThat(naite.versions(bundle)).hasSize(2);
                 assertThat(naite.bundles()).contains(bundle);
                 assertThat(naite.read(bundle, 2).documents()).containsEntry("a", "2");
+                assertThat(naite.versions(bundle, "a")).extracting("version").containsExactly(2L, 1L);
+                assertThat(naite.blame(bundle, "a", 2)).hasSize(1);
                 assertThat(naite.prune(bundle, Retention.maxVersions(1))).isEqualTo(1);
                 status.setRollbackOnly();
             });
             assertThat(naite.versions(bundle)).extracting("version").containsExactly(1L);
         });
+    }
+
+    /** A method with a default would work without the storage behind it, only slower or outside the transaction. */
+    @Test
+    void passesOnEveryQuestionToTheStorage() {
+        assertThat(BundleStorage.class.getMethods()).allSatisfy(method ->
+                assertThat(SpringConnectionStorage.class.getMethod(method.getName(), method.getParameterTypes())
+                                .getDeclaringClass())
+                        .as(method.getName())
+                        .isEqualTo(SpringConnectionStorage.class));
     }
 
     /** Such a proxy lets libraries that ask for a connection themselves join; Spring binds to what is behind it. */

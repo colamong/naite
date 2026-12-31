@@ -2,6 +2,7 @@ package io.github.colamong.naite;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -55,6 +56,9 @@ public final class HistoryModel {
             checkVersion(version);
             checkDiff(version, randomKeptVersion());
         }
+        for (int i = 0; i < KEYS; i++) {
+            checkDocument(key(i));
+        }
         assertThat(naite.latest(bundle).orElseThrow().documents()).isEqualTo(kept.lastEntry().getValue());
         if (kept.firstKey() > 1) {
             assertThatExceptionOfType(VersionNotFoundException.class)
@@ -70,6 +74,30 @@ public final class HistoryModel {
         assertThat(naite.diff(bundle, before, after))
                 .as("diff of %d and %d", before, after)
                 .isEqualTo(naite.diff(kept.get(before), kept.get(after)));
+    }
+
+    private void checkDocument(String key) {
+        List<Long> changes = DocumentModel.changes(kept, key);
+        assertThat(naite.versions(bundle, key)).as(key).extracting(VersionInfo::version).isEqualTo(changes);
+        long from = randomKeptVersion();
+        assertThat(naite.versions(bundle, key, from, 3))
+                .as("%s from %d", key, from)
+                .extracting(VersionInfo::version)
+                .isEqualTo(changes.stream().filter(version -> version <= from).limit(3).toList());
+        for (long version : List.of(from, latest)) {
+            if (kept.get(version).containsKey(key)) {
+                assertThat(naite.blame(bundle, key, version))
+                        .as("%s in version %d", key, version)
+                        .extracting(BlamedLine::text, line -> line.changedIn().map(VersionInfo::version))
+                        .containsExactlyElementsOf(DocumentModel.blame(kept, key, version).stream()
+                                .map(line -> tuple(line.text(), line.version()))
+                                .toList());
+            }
+        }
+    }
+
+    private static String key(int number) {
+        return "문서 " + number + ".md";
     }
 
     private void save() {
@@ -98,7 +126,7 @@ public final class HistoryModel {
     }
 
     private void edit(Map<String, String> state) {
-        String key = "문서 " + random.nextInt(KEYS) + ".md";
+        String key = key(random.nextInt(KEYS));
         String text = state.get(key);
         if (text != null && random.nextInt(6) == 0) {
             state.remove(key);

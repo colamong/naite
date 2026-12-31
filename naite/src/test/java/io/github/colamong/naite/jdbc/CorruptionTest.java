@@ -2,13 +2,18 @@ package io.github.colamong.naite.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.colamong.naite.BlamedLine;
 import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.CorruptedVersionException;
+import io.github.colamong.naite.DocumentModel;
+import io.github.colamong.naite.DocumentNotFoundException;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.NewerFormatException;
 import io.github.colamong.naite.TestDatabase;
+import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.VersionNotFoundException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -21,9 +26,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -162,6 +169,7 @@ class CorruptionTest {
             } catch (CorruptedVersionException | NewerFormatException expected) {
                 // Detected.
             }
+            checkDocument(joined, bundle, "doc-" + random.nextInt(5), version, states);
             try {
                 Map<String, String> before = states.get(version - 1);
                 Map<String, String> after = states.get(other - 1);
@@ -170,6 +178,32 @@ class CorruptionTest {
             } catch (CorruptedVersionException | NewerFormatException expected) {
                 // Detected.
             }
+        }
+    }
+
+    private static void checkDocument(
+            Naite joined, String bundle, String key, int version, List<Map<String, String>> states) {
+        NavigableMap<Long, Map<String, String>> model = new TreeMap<>();
+        states.forEach(state -> model.put(model.size() + 1L, state));
+        try {
+            assertThat(joined.versions(bundle, key, version, 3))
+                    .extracting(VersionInfo::version)
+                    .isEqualTo(DocumentModel.changes(model.headMap((long) version, true), key).stream()
+                            .limit(3)
+                            .toList());
+        } catch (CorruptedVersionException | NewerFormatException expected) {
+            // Detected.
+        }
+        try {
+            assertThat(joined.blame(bundle, key, version))
+                    .extracting(BlamedLine::text, line -> line.changedIn().map(VersionInfo::version))
+                    .containsExactlyElementsOf(DocumentModel.blame(model, key, version).stream()
+                            .map(line -> tuple(line.text(), line.version()))
+                            .toList());
+        } catch (DocumentNotFoundException e) {
+            assertThat(states.get(version - 1)).doesNotContainKey(key);
+        } catch (CorruptedVersionException | NewerFormatException expected) {
+            // Detected.
         }
     }
 
@@ -254,6 +288,29 @@ class CorruptionTest {
         for (long missing : new long[] {1, 5}) {
             assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.read(bundle, missing));
         }
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.versions(bundle, "a"));
+    }
+
+    /** What a repair left behind stays damaged. It must neither be passed over in silence nor hide what is sound. */
+    @Test
+    void followsADocumentUpToTheDamage() throws SQLException {
+        String bundle = "followed";
+        for (int version = 0; version < 4; version++) {
+            naite.save(bundle, version, Map.of("a", "same\ntext " + version));
+        }
+        update(bundle, "UPDATE naite_bundle SET head_hash = sha256('damage') WHERE id = ?");
+        naite.repair(bundle, 4, Map.of("a", "same\ntext 4"), Commit.none());
+        naite.save(bundle, 5, Map.of("a", "same\ntext 5"));
+
+        assertThat(naite.versions(bundle, "a", 6, 1)).extracting(VersionInfo::version).containsExactly(6L);
+        assertThatExceptionOfType(CorruptedVersionException.class)
+                .isThrownBy(() -> naite.versions(bundle, "a"))
+                .satisfies(e -> assertThat(e.bundle()).hasValue(bundle));
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.blame(bundle, "a", 6));
+        assertThat(naite.versions(bundle, "a", 3, 9)).extracting(VersionInfo::version).containsExactly(3L, 2L, 1L);
+        assertThat(naite.blame(bundle, "a", 3))
+                .extracting(line -> line.changedIn().orElseThrow().version())
+                .containsExactly(1L, 3L);
     }
 
     /** Damage must not cost more than the versions that need the damaged row. */

@@ -1,12 +1,16 @@
 package io.github.colamong.naite.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.colamong.naite.BlamedLine;
 import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.Commit;
+import io.github.colamong.naite.DocumentModel;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.Snapshot;
 import io.github.colamong.naite.TestDatabase;
+import io.github.colamong.naite.VersionInfo;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -39,6 +44,7 @@ class FormatV1Test {
 
         assertReadable(naite, VERSIONS);
         assertThat(naite.versions(BUNDLE)).hasSize(VERSIONS);
+        assertDocumentHistories(naite);
 
         naite.save(BUNDLE, VERSIONS, Changes.builder().put("intro.md", "next").build());
         assertReadable(naite, VERSIONS);
@@ -53,6 +59,21 @@ class FormatV1Test {
             assertThat(snapshot.author()).isEqualTo(commit(version).author());
             assertThat(snapshot.message()).isEqualTo(commit(version).message());
         }
+    }
+
+    private static void assertDocumentHistories(Naite naite) {
+        NavigableMap<Long, Map<String, String>> model = new TreeMap<>();
+        states().forEach(state -> model.put(model.size() + 1L, state));
+        model.forEach((version, state) -> state.keySet().forEach(key -> {
+            assertThat(naite.versions(BUNDLE, key, version, VERSIONS))
+                    .extracting(VersionInfo::version)
+                    .isEqualTo(DocumentModel.changes(model.headMap(version, true), key));
+            assertThat(naite.blame(BUNDLE, key, version))
+                    .extracting(BlamedLine::text, line -> line.changedIn().map(VersionInfo::version))
+                    .containsExactlyElementsOf(DocumentModel.blame(model, key, version).stream()
+                            .map(line -> tuple(line.text(), line.version()))
+                            .toList());
+        }));
     }
 
     /** Covers whole documents, deltas, added and removed documents, and a keyframe. */

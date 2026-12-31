@@ -16,9 +16,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -65,7 +67,7 @@ class PostgresStorageTest extends StorageContract {
         naite.save(bundle, 2, Map.of("a", "3"));
         naite.prune(bundle, Retention.maxVersions(2));
         AtomicLong rows = new AtomicLong();
-        PostgresStorage storage = new PostgresStorage(countingRows(DataSource.class, DATABASE.dataSource(), rows));
+        PostgresStorage storage = new PostgresStorage(counting(DataSource.class, DATABASE.dataSource(), "next", rows));
 
         for (long missing : new long[] {1, 4, 0, -1}) {
             assertThat(storage.load(bundle, OptionalLong.of(missing))).isEmpty();
@@ -76,16 +78,66 @@ class PostgresStorageTest extends StorageContract {
         assertThat(rows).hasPositiveValue();
     }
 
-    /** Counts the rows that the results of {@code target}, or of anything it returns, hand out. */
-    private static <T> T countingRows(Class<T> type, Object target, AtomicLong rows) {
+    /** Each question to the database costs a round trip. */
+    @Test
+    void followsADocumentInAFewQueries() {
+        AtomicLong queries = new AtomicLong();
+        Naite naite = Naite.jdbc(counting(DataSource.class, DATABASE.dataSource(), "executeQuery", queries))
+                .build();
+        for (int version = 0; version < 250; version++) {
+            naite.save(bundle, version, Map.of("a", "text " + version));
+        }
+
+        queries.set(0);
+        assertThat(naite.versions(bundle, "a")).hasSize(250);
+        assertThat(queries).hasValueLessThanOrEqualTo(5);
+        queries.set(0);
+        assertThat(naite.blame(bundle, "a", 250)).hasSize(1);
+        assertThat(queries).hasValueLessThanOrEqualTo(2);
+    }
+
+    /** A keyframe can be as large as a bundle, and a page of those would not fit into memory. */
+    @Test
+    void readsOldRowsUpToASize() {
+        Naite naite = newNaite().build();
+        Random random = new Random(1);
+        for (int version = 0; version < 12; version++) {
+            byte[] noise = new byte[750_000];
+            random.nextBytes(noise);
+            naite.save(bundle, version, Map.of("a", Base64.getEncoder().encodeToString(noise)));
+        }
+
+        List<HistoryRow> rows = new PostgresStorage(DATABASE.dataSource()).history(bundle, 11, 100);
+
+        assertThat(rows).extracting(HistoryRow::version).startsWith(11L, 10L, 9L).doesNotContain(4L);
+        assertThat(naite.versions(bundle, "a")).hasSize(12);
+    }
+
+    @Test
+    void readsOldRowsUpToANumber() {
+        Naite naite = newNaite().build();
+        for (int version = 0; version < 6; version++) {
+            naite.save(bundle, version, Map.of("a", "text " + version));
+        }
+        naite.prune(bundle, Retention.maxVersions(4));
+        PostgresStorage storage = new PostgresStorage(DATABASE.dataSource());
+
+        assertThat(storage.history(bundle, 5, 2)).extracting(HistoryRow::version).containsExactly(5L, 4L);
+        assertThat(storage.history(bundle, 4, 9)).extracting(HistoryRow::version).containsExactly(4L, 3L);
+        assertThat(storage.history(bundle, 2, 9)).isEmpty();
+        assertThat(storage.history(bundle + "?", 1, 9)).isEmpty();
+    }
+
+    /** Counts the calls of a method on {@code target}, or on anything it returns, that did not return false. */
+    private static <T> T counting(Class<T> type, Object target, String counted, AtomicLong calls) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (self, method, args) -> {
             Object result = method.invoke(target, args);
-            if (method.getName().equals("next") && result.equals(true)) {
-                rows.incrementAndGet();
+            if (method.getName().equals(counted) && !Boolean.FALSE.equals(result)) {
+                calls.incrementAndGet();
             }
             Class<?> returned = method.getReturnType();
             return result != null && returned.isInterface() && returned.getPackageName().equals("java.sql")
-                    ? countingRows(returned, result, rows)
+                    ? counting(returned, result, counted, calls)
                     : result;
         }));
     }

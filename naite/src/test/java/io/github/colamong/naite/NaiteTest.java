@@ -13,11 +13,13 @@ import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 
 class NaiteTest {
@@ -37,6 +39,41 @@ class NaiteTest {
         assertThat(loads).hasValue(1);
         assertThat(naite.diff("b", 5, 1).changes()).containsOnlyKeys("a");
         assertThat(loads).hasValue(2);
+    }
+
+    @Test
+    void followsADocumentWithoutRebuildingEachVersion() {
+        AtomicInteger parts = new AtomicInteger();
+        BundleStorage storage = calling(countingLoads(new InMemoryStorage()), "history", parts::incrementAndGet);
+        Naite naite = Naite.using(storage).build();
+        for (int version = 0; version < 250; version++) {
+            naite.save("b", version, Map.of("a", "text " + version));
+        }
+
+        assertThat(naite.versions("b", "a")).hasSize(250);
+        assertThat(loads).hasValue(1);
+        assertThat(parts).hasValueLessThan(5);
+    }
+
+    /** The rows are read in parts, and retention may remove the rest in between. */
+    @Test
+    void followsADocumentWhileItsHistoryIsPruned() {
+        InMemoryStorage storage = new InMemoryStorage();
+        Naite other = Naite.using(storage).build();
+        for (int version = 0; version < 250; version++) {
+            other.save("b", version, Map.of("a", "first\ntext " + version));
+        }
+        Naite naite = Naite.using(calling(
+                        storage, "history", () -> other.prune("b", Retention.maxVersions(20))))
+                .build();
+
+        List<Long> seen = naite.versions("b", "a").stream().map(VersionInfo::version).toList();
+
+        assertThat(seen).startsWith(250L, 249L).hasSizeLessThan(249);
+        assertThat(seen).isEqualTo(LongStream.range(0, seen.size()).map(i -> 250 - i).boxed().toList());
+        assertThat(naite.blame("b", "a", 250))
+                .extracting(line -> line.changedIn().map(VersionInfo::version))
+                .containsExactly(Optional.empty(), Optional.of(250L));
     }
 
     /** A snapshot in a log must not write the documents there. */
@@ -103,13 +140,18 @@ class NaiteTest {
     }
 
     private BundleStorage countingLoads(BundleStorage storage) {
+        return calling(storage, "load", loads::incrementAndGet);
+    }
+
+    private BundleStorage calling(BundleStorage storage, String methodName, Runnable afterwards) {
         return (BundleStorage) Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[] {BundleStorage.class}, (proxy, method, arguments) -> {
-                    if (method.getName().equals("load")) {
-                        loads.incrementAndGet();
-                    }
                     try {
-                        return method.invoke(storage, arguments);
+                        Object result = method.invoke(storage, arguments);
+                        if (method.getName().equals(methodName)) {
+                            afterwards.run();
+                        }
+                        return result;
                     } catch (InvocationTargetException e) {
                         throw e.getCause();
                     }

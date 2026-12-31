@@ -1,9 +1,11 @@
 package io.github.colamong.naite;
 
 import io.github.colamong.naite.internal.Differ;
+import io.github.colamong.naite.internal.DocumentHistory;
 import io.github.colamong.naite.internal.Edit;
 import io.github.colamong.naite.internal.Expiry;
 import io.github.colamong.naite.internal.HeadRepair;
+import io.github.colamong.naite.internal.HistoryWalk;
 import io.github.colamong.naite.internal.KnownText;
 import io.github.colamong.naite.internal.Limits;
 import io.github.colamong.naite.internal.RecentlyUsed;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 
@@ -185,6 +188,53 @@ public final class Naite {
             throw new IllegalArgumentException("limit must be at least 1");
         }
         return storage.versions(bundle, fromVersion, limit);
+    }
+
+    /**
+     * Lists the versions that added, changed or removed one document, newest first. It is empty if no version did.
+     *
+     * <p>The oldest version that retention has kept is left out, because nobody knows any more what it changed.
+     */
+    public List<VersionInfo> versions(String bundle, String key) {
+        return versions(bundle, key, Long.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Lists at most {@code limit} versions that added, changed or removed one document, newest first, starting at
+     * {@code fromVersion}. For the next page, pass the number before the last version of this one.
+     */
+    public List<VersionInfo> versions(String bundle, String key, long fromVersion, int limit) {
+        Limits.bundleName(bundle);
+        Limits.documentKey(key);
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        return named(bundle, () -> storage.versions(bundle, fromVersion, 1).stream()
+                .findFirst()
+                .flatMap(start -> storage.load(bundle, OptionalLong.of(start.version())))
+                .map(start -> walk(bundle, start, walk -> DocumentHistory.changes(walk, key, limit)))
+                .orElse(List.of()));
+    }
+
+    private <R> R walk(String bundle, StoredVersion start, Function<HistoryWalk, R> work) {
+        try (HistoryWalk walk = new HistoryWalk(storage, bundle, start)) {
+            return work.apply(walk);
+        }
+    }
+
+    /**
+     * Tells for each line of a document which version wrote it.
+     *
+     * <p>Lines are compared as {@link DocumentChange.Modified#lines()} does, version by version. So a line that a restore
+     * brought back was written by the restore, and so were all lines of a document that was removed and added again.
+     *
+     * @throws VersionNotFoundException if the version does not exist or was removed by retention
+     * @throws DocumentNotFoundException if the version has no such document
+     */
+    public List<BlamedLine> blame(String bundle, String key, long version) {
+        Limits.documentKey(key);
+        return named(bundle, () -> walk(bundle, load(bundle, version), walk -> DocumentHistory.blame(walk, key)))
+                .orElseThrow(() -> new DocumentNotFoundException(bundle, version, key));
     }
 
     /** Lists the names of all bundles, sorted. */

@@ -30,6 +30,21 @@ public interface BundleStorage {
      */
     Optional<StoredVersion> load(String bundle, OptionalLong version);
 
+    /**
+     * Reads the rows of older versions, newest first, starting with {@code fromVersion}. It may return fewer than
+     * {@code limit} rows, for example to save memory, but at least one if the version exists.
+     *
+     * <p>Unless a storage implements this, each call returns one row and reads as much as {@link #load} does.
+     *
+     * @param fromVersion a version before the latest one
+     * @return empty if the version does not exist
+     */
+    default List<HistoryRow> history(String bundle, long fromVersion, int limit) {
+        return load(bundle, OptionalLong.of(fromVersion))
+                .map(stored -> List.of(stored.rows().getLast()))
+                .orElse(List.of());
+    }
+
     /** Lists versions up to {@code fromVersion}, newest first. */
     List<VersionInfo> versions(String bundle, long fromVersion, int limit);
 

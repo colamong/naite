@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
@@ -522,6 +523,161 @@ public abstract class StorageContract {
         pruning.repair(bundle, 5, Map.of("n", "6"), Commit.none());
 
         assertThat(numbers(pruning, bundle)).containsExactly(6L, 5L);
+    }
+
+    private static List<Long> changes(Naite naite, String bundle, String key) {
+        return naite.versions(bundle, key).stream().map(VersionInfo::version).toList();
+    }
+
+    /** The lines without their line breaks, each after the version that wrote it, or after "?". */
+    private static List<String> blame(Naite naite, String bundle, String key, long version) {
+        return naite.blame(bundle, key, version).stream()
+                .map(line -> line.changedIn().map(info -> String.valueOf(info.version())).orElse("?") + " "
+                        + line.text().strip())
+                .toList();
+    }
+
+    @Test
+    void listsTheVersionsThatChangedOneDocument() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("other", "1"), Commit.by("a"));
+        naite.save(bundle, 1, Map.of("other", "1", "doc", "one"), Commit.by("b").message("added"));
+        naite.save(bundle, 2, Map.of("other", "2", "doc", "one"));
+        naite.save(bundle, 3, Map.of("other", "2", "doc", "two"));
+        naite.save(bundle, 4, Map.of("other", "2"));
+        naite.save(bundle, 5, Map.of("other", "3"));
+        naite.save(bundle, 6, Map.of("other", "3", "doc", "two"));
+
+        assertThat(changes(naite, bundle, "doc")).containsExactly(7L, 5L, 4L, 2L);
+        assertThat(changes(naite, bundle, "other")).containsExactly(6L, 3L, 1L);
+        assertThat(naite.versions(bundle, "doc").getLast())
+                .isEqualTo(new VersionInfo(2, START, Optional.of("b"), Optional.of("added")));
+        assertThat(naite.versions(bundle, "missing")).isEmpty();
+        assertThat(naite.versions(bundle + "?", "doc")).isEmpty();
+    }
+
+    @Test
+    void listsTheVersionsOfOneDocumentInPages() {
+        Naite naite = naite();
+        for (int i = 0; i < 9; i++) {
+            naite.save(bundle, i, Map.of("odd", String.valueOf(i / 2), "all", String.valueOf(i)));
+        }
+
+        assertThat(naite.versions(bundle, "odd", 9, 2)).extracting(VersionInfo::version).containsExactly(9L, 7L);
+        assertThat(naite.versions(bundle, "odd", 6, 2)).extracting(VersionInfo::version).containsExactly(5L, 3L);
+        assertThat(naite.versions(bundle, "odd", 2, 2)).extracting(VersionInfo::version).containsExactly(1L);
+        assertThat(naite.versions(bundle, "odd", 100, 1)).extracting(VersionInfo::version).containsExactly(9L);
+        assertThat(naite.versions(bundle, "odd", 0, 2)).isEmpty();
+        assertThat(naite.versions(bundle, "odd", -1, 2)).isEmpty();
+    }
+
+    @Test
+    void tellsWhoWroteEachLine() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("doc", "title\nold\nend"), Commit.by("first"));
+        naite.save(bundle, 1, Map.of("doc", "title\nnew\nend"), Commit.by("second"));
+        naite.save(bundle, 2, Map.of("doc", "title\nnew\nmore\nend\n"), Commit.by("third"));
+
+        VersionInfo first = new VersionInfo(1, START, Optional.of("first"), Optional.empty());
+        VersionInfo second = new VersionInfo(2, START, Optional.of("second"), Optional.empty());
+        VersionInfo third = new VersionInfo(3, START, Optional.of("third"), Optional.empty());
+        assertThat(naite.blame(bundle, "doc", 3))
+                .containsExactly(
+                        new BlamedLine("title\n", Optional.of(first)),
+                        new BlamedLine("new\n", Optional.of(second)),
+                        new BlamedLine("more\n", Optional.of(third)),
+                        new BlamedLine("end\n", Optional.of(third))); // The line break is new.
+        assertThat(blame(naite, bundle, "doc", 2)).containsExactly("1 title", "2 new", "1 end");
+        assertThat(blame(naite, bundle, "doc", 1)).containsExactly("1 title", "1 old", "1 end");
+    }
+
+    @Test
+    void creditsRestoredAndRecreatedLinesToTheVersionThatBroughtThemBack() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("doc", "a\nb\n"));
+        naite.save(bundle, 1, Map.of("doc", "a\nc\n"));
+        naite.restore(bundle, 1, 2);
+        assertThat(blame(naite, bundle, "doc", 3)).containsExactly("1 a", "3 b");
+
+        naite.save(bundle, 3, Map.of());
+        naite.save(bundle, 4, Map.of("doc", "a\nb\n"));
+        assertThat(blame(naite, bundle, "doc", 5)).containsExactly("5 a", "5 b");
+        assertThat(changes(naite, bundle, "doc")).containsExactly(5L, 4L, 3L, 2L, 1L);
+    }
+
+    @Test
+    void admitsWhatRetentionHasForgotten() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("doc", "a\nb\n"));
+        naite.save(bundle, 1, Map.of("doc", "a\nB\n"));
+        naite.save(bundle, 2, Map.of("doc", "a\nB\nc\n"));
+        naite.prune(bundle, Retention.maxVersions(2));
+
+        assertThat(changes(naite, bundle, "doc")).containsExactly(3L);
+        assertThat(blame(naite, bundle, "doc", 3)).containsExactly("? a", "? B", "3 c");
+        assertThat(blame(naite, bundle, "doc", 2)).containsExactly("? a", "? B");
+        assertThat(naite.versions(bundle, "doc", 2, 5)).isEmpty();
+        assertThat(naite.versions(bundle, "doc", 1, 5)).isEmpty();
+        assertThatExceptionOfType(VersionNotFoundException.class).isThrownBy(() -> naite.blame(bundle, "doc", 1));
+    }
+
+    @Test
+    void followsADocumentAcrossManyKeyframesAndARepair() {
+        Naite naite = naite();
+        String text = "";
+        for (int i = 1; i <= 300; i++) {
+            text += "line " + i + "\n";
+            naite.save(bundle, i - 1, Map.of("doc", text, "same", "그대로"));
+        }
+        naite.repair(bundle, 300, Map.of("same", "그대로", "doc", text + "line 301\n"), Commit.none());
+
+        List<Long> all = LongStream.rangeClosed(1, 301).map(i -> 302 - i).boxed().toList();
+        assertThat(changes(naite, bundle, "doc")).isEqualTo(all);
+        assertThat(changes(naite, bundle, "same")).containsExactly(1L);
+        assertThat(naite.blame(bundle, "doc", 301))
+                .extracting(line -> line.changedIn().orElseThrow().version())
+                .isEqualTo(all.reversed());
+    }
+
+    @Test
+    void blamesNobodyForAnEmptyDocument() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("doc", ""));
+        naite.save(bundle, 1, Map.of("doc", "a"));
+
+        assertThat(naite.blame(bundle, "doc", 1)).isEmpty();
+        assertThat(blame(naite, bundle, "doc", 2)).containsExactly("2 a");
+        assertThat(changes(naite, bundle, "doc")).containsExactly(2L, 1L);
+    }
+
+    @Test
+    void tellsAMissingDocumentFromAMissingVersion() {
+        Naite naite = naite();
+        naite.save(bundle, 0, Map.of("doc", "a"));
+        naite.save(bundle, 1, Map.of());
+
+        assertThatExceptionOfType(DocumentNotFoundException.class)
+                .isThrownBy(() -> naite.blame(bundle, "doc", 2))
+                .withMessageContaining("'doc'")
+                .satisfies(e -> assertThat(e.bundle()).hasValue(bundle))
+                .satisfies(e -> assertThat(e.version()).isEqualTo(2))
+                .satisfies(e -> assertThat(e.key()).isEqualTo("doc"));
+        for (long version : new long[] {-1, 0, 3}) {
+            assertThatExceptionOfType(VersionNotFoundException.class)
+                    .isThrownBy(() -> naite.blame(bundle, "doc", version));
+        }
+    }
+
+    @Test
+    void rejectsInvalidQuestionsAboutADocument() {
+        Naite naite = withVersions(1);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.versions(bundle, "n", 1, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.versions(bundle, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.versions(bundle, ""));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.versions(null, "n"));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.blame(bundle, null, 1));
+        assertThatIllegalArgumentException().isThrownBy(() -> naite.blame(null, "n", 1));
     }
 
     @Test

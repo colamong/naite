@@ -7,6 +7,7 @@ import io.github.colamong.naite.spi.BundleStorage;
 import io.github.colamong.naite.spi.ContentHint;
 import io.github.colamong.naite.spi.Cutoff;
 import io.github.colamong.naite.spi.HeadUpdate;
+import io.github.colamong.naite.spi.HistoryRow;
 import io.github.colamong.naite.spi.StoredVersion;
 import io.github.colamong.naite.spi.WriteSession;
 import java.sql.Connection;
@@ -73,6 +74,11 @@ final class SpringConnectionStorage implements BundleStorage {
     @Override
     public Optional<StoredVersion> load(String bundle, OptionalLong version) {
         return call(joined -> joined.load(bundle, version));
+    }
+
+    @Override
+    public List<HistoryRow> history(String bundle, long fromVersion, int limit) {
+        return call(joined -> joined.history(bundle, fromVersion, limit));
     }
 
     @Override

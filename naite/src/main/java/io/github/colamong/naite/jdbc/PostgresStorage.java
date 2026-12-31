@@ -84,6 +84,20 @@ public final class PostgresStorage implements BundleStorage {
              WHERE bundle_id = (SELECT id FROM bundle) AND version >= ?
                AND version <= COALESCE((SELECT version FROM keyframe), 9223372036854775807)""";
 
+    /** Adding up the sizes does not read the payloads. The first row always fits, however large it is. */
+    private static final String OLD_ROWS = """
+            SELECT version, state_hash, payload, created_at, author, message, keyframe
+              FROM (SELECT *, sum(octet_length(payload)) OVER (ORDER BY version DESC) - octet_length(payload) AS newer
+                      FROM naite_history
+                     WHERE bundle_id = (SELECT id FROM naite_bundle WHERE name = ?) AND version <= ?
+                     ORDER BY version DESC
+                     LIMIT ?) AS part
+             WHERE newer < ?
+             ORDER BY version DESC""";
+
+    /** Once a part of the history has this many bytes, it gets no more rows. */
+    private static final long PART_BYTES = 4L * 1024 * 1024;
+
     private static final String VERSIONS = """
             SELECT head_version AS version, head_created_at AS created_at, head_author AS author,
                    head_message AS message
@@ -286,10 +300,14 @@ public final class PostgresStorage implements BundleStorage {
         history.sort(Comparator.comparingLong(HistoryRow::version).reversed());
         long oldest = history.isEmpty() ? rows.head().version() : history.getLast().version();
         if (version != oldest) {
-            // An older one is still there, and pruning would have removed that one first.
-            throw new CorruptedVersionException("version " + version + " is missing from the history");
+            throw missing(version);
         }
         return Optional.of(new StoredVersion(rows.head(), rows.docs(), history));
+    }
+
+    /** For when an older version is still there: pruning would have removed that one first. */
+    private static CorruptedVersionException missing(long version) {
+        return new CorruptedVersionException("version " + version + " is missing from the history");
     }
 
     /** What a query returned. Without a bundle, the head is null. */
@@ -322,17 +340,50 @@ public final class PostgresStorage implements BundleStorage {
                                 result.getInt("size"),
                                 content.length),
                         content));
-                case HISTORY -> rows.add(new HistoryRow(
-                        result.getLong("number"),
-                        instant(result, "created_at"),
-                        result.getBytes("hash"),
-                        commit(result, "author", "message"),
-                        result.getBoolean("keyframe"),
-                        content));
+                case HISTORY -> rows.add(historyRow(result, "number", "hash", "content"));
                 default -> throw new IllegalStateException("unknown row kind");
             }
         }
         return new Rows(id, head, headDocs, rows);
+    }
+
+    private static HistoryRow historyRow(ResultSet result, String version, String hash, String payload)
+            throws SQLException {
+        return new HistoryRow(
+                result.getLong(version),
+                instant(result, "created_at"),
+                result.getBytes(hash),
+                commit(result, "author", "message"),
+                result.getBoolean("keyframe"),
+                result.getBytes(payload));
+    }
+
+    @Override
+    public List<HistoryRow> history(String bundle, long fromVersion, int limit) {
+        List<HistoryRow> rows;
+        try {
+            rows = transactions.single(connection -> {
+                try (PreparedStatement statement = connection.prepareStatement(OLD_ROWS)) {
+                    statement.setString(1, bundle);
+                    statement.setLong(2, fromVersion);
+                    statement.setInt(3, limit);
+                    statement.setLong(4, PART_BYTES);
+                    try (ResultSet result = statement.executeQuery()) {
+                        List<HistoryRow> read = new ArrayList<>();
+                        while (result.next()) {
+                            read.add(historyRow(result, "version", "state_hash", "payload"));
+                        }
+                        return List.copyOf(read);
+                    }
+                }
+            });
+        } catch (SQLException e) {
+            throw new StorageException(bundle, "cannot read the bundle", e);
+        }
+        if (!rows.isEmpty() && rows.getFirst().version() != fromVersion) {
+            throw missing(fromVersion);
+        }
+        return rows;
     }
 
     @Override
