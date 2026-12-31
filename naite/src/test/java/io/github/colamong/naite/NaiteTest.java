@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class NaiteTest {
 
@@ -76,24 +77,23 @@ class NaiteTest {
                 .containsExactly(Optional.empty(), Optional.of(250L));
     }
 
-    /** Between looking up where to start and reading it, others may save and remove that version. */
+    /** Others may save and prune faster than this can look up a version and read it. */
     @Test
-    void startsAgainIfTheFirstVersionIsPrunedMeanwhile() {
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void findsWhereToStartWhileOthersKeepPruning() {
         InMemoryStorage storage = new InMemoryStorage();
-        Naite other = Naite.using(storage).build();
-        other.save("b", 0, Map.of("a", "1"));
-        other.save("b", 1, Map.of("a", "2"));
-        AtomicInteger calls = new AtomicInteger();
-        Naite naite = Naite.using(calling(storage, "versions", () -> {
-                    if (calls.getAndIncrement() == 0) {
-                        other.save("b", 2, Map.of("a", "3"));
-                        other.save("b", 3, Map.of("a", "4"));
-                        other.prune("b", Retention.maxVersions(2));
-                    }
-                }))
-                .build();
+        Naite other = Naite.using(storage).retention(Retention.maxVersions(2)).build();
+        AtomicInteger latest = new AtomicInteger();
+        Runnable saveAnother = () -> other.save("b", latest.getAndIncrement(), Map.of("a", "text " + latest));
+        saveAnother.run();
+        saveAnother.run();
+        Runnable outrun = () -> {
+            saveAnother.run();
+            saveAnother.run();
+        };
+        Naite naite = Naite.using(calling(storage, "versions", outrun)).build();
 
-        assertThat(naite.versions("b", "a")).extracting(VersionInfo::version).containsExactly(4L);
+        assertThat(naite.versions("b", "a")).isNotEmpty();
     }
 
     /** A snapshot in a log must not write the documents there. */

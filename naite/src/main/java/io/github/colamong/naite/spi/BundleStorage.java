@@ -42,9 +42,11 @@ public interface BundleStorage {
      * @return empty if the version does not exist
      */
     default List<HistoryRow> history(String bundle, long fromVersion, int limit) {
-        return load(bundle, OptionalLong.of(fromVersion))
-                .map(stored -> List.of(stored.rows().getLast()))
-                .orElse(List.of());
+        Optional<StoredVersion> stored = load(bundle, OptionalLong.of(fromVersion));
+        if (stored.isEmpty() && !versions(bundle, fromVersion, 1).isEmpty()) {
+            throw new CorruptedVersionException("version " + fromVersion + " is missing from the history");
+        }
+        return stored.map(version -> List.of(version.rows().getLast())).orElse(List.of());
     }
 
     /** Lists versions up to {@code fromVersion}, newest first. */
