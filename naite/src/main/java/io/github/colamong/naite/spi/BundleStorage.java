@@ -55,7 +55,12 @@ public interface BundleStorage {
     /** Lists the names of bundles that come after {@code after}, in the sort order of the storage. */
     List<String> bundles(String after, int limit);
 
-    /** Removes the versions beyond {@code cutoff} and returns how many there were, or 0 if the bundle does not exist. */
+    /**
+     * Removes the versions beyond {@code cutoff}, which are always the oldest, all at once. A version that is missing while
+     * an older one is still listed counts as lost.
+     *
+     * @return how many there were, or 0 if the bundle does not exist
+     */
     int prune(String bundle, Cutoff cutoff);
 
     /**

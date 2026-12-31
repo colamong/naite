@@ -214,12 +214,17 @@ public final class Naite {
                 .orElse(List.of()));
     }
 
-    /** Pruning takes the oldest versions first. So if this one is gone after a later one was read, all before it are too. */
     private Optional<StoredVersion> newestUpTo(String bundle, long version) {
         Optional<StoredVersion> latest = storage.load(bundle, OptionalLong.empty());
-        return latest.isEmpty() || latest.get().head().version() <= version
-                ? latest
-                : storage.load(bundle, OptionalLong.of(version));
+        if (latest.isEmpty() || latest.get().head().version() <= version) {
+            return latest;
+        }
+        Optional<StoredVersion> stored = storage.load(bundle, OptionalLong.of(version));
+        // Pruning takes the oldest versions first, so all before this one are gone too, unless it was lost.
+        if (stored.isEmpty() && !storage.versions(bundle, version, 1).isEmpty()) {
+            throw new CorruptedVersionException("version " + version + " is missing from the history");
+        }
+        return stored;
     }
 
     private <R> R walk(String bundle, StoredVersion start, Function<HistoryWalk, R> work) {

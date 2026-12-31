@@ -37,6 +37,7 @@ class MinimalStorageTest extends StorageContract {
         Naite naite = Naite.using(new MinimalStorage(complete, 2)).build();
 
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.versions("b", "a"));
+        assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.versions("b", "a", 2, 9));
         assertThatExceptionOfType(CorruptedVersionException.class).isThrownBy(() -> naite.blame("b", "a", 3));
     }
 

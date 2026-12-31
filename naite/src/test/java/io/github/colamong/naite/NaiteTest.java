@@ -96,6 +96,19 @@ class NaiteTest {
         assertThat(naite.versions("b", "a")).isNotEmpty();
     }
 
+    @Test
+    void findsNothingWhereOthersHaveJustPruned() {
+        InMemoryStorage storage = new InMemoryStorage();
+        Naite other = Naite.using(storage).build();
+        for (int version = 0; version < 3; version++) {
+            other.save("b", version, Map.of("a", "text " + version));
+        }
+        Naite naite = Naite.using(calling(storage, "load", () -> other.prune("b", Retention.maxVersions(1))))
+                .build();
+
+        assertThat(naite.versions("b", "a", 2, 9)).isEmpty();
+    }
+
     /** A snapshot in a log must not write the documents there. */
     @Test
     void printsASnapshotWithoutText() {
