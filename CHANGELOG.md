@@ -2,7 +2,7 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
-## 0.5.0 (not released yet)
+## 0.5.0 (2026-12-31)
 
 - `naite.versions(bundle, key)` lists the versions that added, changed or removed one document, all at once or page by page.
 - `naite.blame(bundle, key, version)` tells for each line of a document which version wrote it. Both work with everything that
