@@ -76,6 +76,26 @@ class NaiteTest {
                 .containsExactly(Optional.empty(), Optional.of(250L));
     }
 
+    /** Between looking up where to start and reading it, others may save and remove that version. */
+    @Test
+    void startsAgainIfTheFirstVersionIsPrunedMeanwhile() {
+        InMemoryStorage storage = new InMemoryStorage();
+        Naite other = Naite.using(storage).build();
+        other.save("b", 0, Map.of("a", "1"));
+        other.save("b", 1, Map.of("a", "2"));
+        AtomicInteger calls = new AtomicInteger();
+        Naite naite = Naite.using(calling(storage, "versions", () -> {
+                    if (calls.getAndIncrement() == 0) {
+                        other.save("b", 2, Map.of("a", "3"));
+                        other.save("b", 3, Map.of("a", "4"));
+                        other.prune("b", Retention.maxVersions(2));
+                    }
+                }))
+                .build();
+
+        assertThat(naite.versions("b", "a")).extracting(VersionInfo::version).containsExactly(4L);
+    }
+
     /** A snapshot in a log must not write the documents there. */
     @Test
     void printsASnapshotWithoutText() {

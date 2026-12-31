@@ -84,18 +84,20 @@ public final class PostgresStorage implements BundleStorage {
              WHERE bundle_id = (SELECT id FROM bundle) AND version >= ?
                AND version <= COALESCE((SELECT version FROM keyframe), 9223372036854775807)""";
 
-    /** Adding up the sizes does not read the payloads. The first row always fits, however large it is. */
+    /** Adding up the sizes does not read the payloads. The first row is always there, however large it is. */
     private static final String OLD_ROWS = """
             SELECT version, state_hash, payload, created_at, author, message, keyframe
-              FROM (SELECT *, sum(octet_length(payload)) OVER (ORDER BY version DESC) - octet_length(payload) AS newer
+              FROM (SELECT *, row_number() OVER newest_first AS row,
+                           sum(octet_length(payload)) OVER newest_first AS bytes
                       FROM naite_history
                      WHERE bundle_id = (SELECT id FROM naite_bundle WHERE name = ?) AND version <= ?
+                    WINDOW newest_first AS (ORDER BY version DESC)
                      ORDER BY version DESC
                      LIMIT ?) AS part
-             WHERE newer < ?
+             WHERE row = 1 OR bytes <= ?
              ORDER BY version DESC""";
 
-    /** Once a part of the history has this many bytes, it gets no more rows. */
+    /** No part of the history is larger, unless it is a single row. */
     private static final long PART_BYTES = 4L * 1024 * 1024;
 
     private static final String VERSIONS = """

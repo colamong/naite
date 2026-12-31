@@ -113,6 +113,24 @@ class PostgresStorageTest extends StorageContract {
         assertThat(naite.versions(bundle, "a")).hasSize(12);
     }
 
+    /** Only a row that is alone may be larger than a part. */
+    @Test
+    void readsALargeOldRowAlone() {
+        Naite naite = newNaite().build();
+        byte[] noise = new byte[4_500_000];
+        new Random(1).nextBytes(noise);
+        String large = Base64.getEncoder().encodeToString(noise);
+        List<String> texts = List.of("one", large, "three", "four", "five");
+        for (int version = 0; version < texts.size(); version++) {
+            naite.save(bundle, version, Map.of("a", texts.get(version)));
+        }
+        PostgresStorage storage = new PostgresStorage(DATABASE.dataSource());
+
+        assertThat(storage.history(bundle, 4, 9)).extracting(HistoryRow::version).containsExactly(4L, 3L);
+        assertThat(storage.history(bundle, 2, 9)).extracting(HistoryRow::version).containsExactly(2L);
+        assertThat(naite.versions(bundle, "a")).hasSize(5);
+    }
+
     @Test
     void readsOldRowsUpToANumber() {
         Naite naite = newNaite().build();

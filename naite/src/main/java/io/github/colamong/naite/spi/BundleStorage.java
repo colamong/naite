@@ -1,5 +1,6 @@
 package io.github.colamong.naite.spi;
 
+import io.github.colamong.naite.CorruptedVersionException;
 import io.github.colamong.naite.VersionConflictException;
 import io.github.colamong.naite.VersionInfo;
 import java.sql.Connection;
@@ -32,7 +33,8 @@ public interface BundleStorage {
 
     /**
      * Reads the rows of older versions, newest first, starting with {@code fromVersion}. It may return fewer than
-     * {@code limit} rows, for example to save memory, but at least one if the version exists.
+     * {@code limit} rows, for example to save memory, but at least one if the version exists. If the version is missing
+     * although an older one exists, it was lost and not pruned, so this throws a {@link CorruptedVersionException}.
      *
      * <p>Unless a storage implements this, each call returns one row and reads as much as {@link #load} does.
      *

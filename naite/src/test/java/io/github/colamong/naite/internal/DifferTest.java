@@ -63,6 +63,12 @@ class DifferTest {
         }
     }
 
+    @Test
+    void pairsARepeatedLineWithTheSharedEnd() {
+        assertThat(lines("x\na\nx\n", "b\nx\n"))
+                .containsExactly(new LineChange(Type.REPLACE, 1, List.of("x\n", "a\n"), 1, List.of("b\n")));
+    }
+
     /** Lines that repeat can be paired in several ways. The changes must stay between what both texts share. */
     @Test
     void changesNothingThatBothTextsStartOrEndWith() {

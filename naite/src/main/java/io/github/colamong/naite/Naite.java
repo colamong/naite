@@ -209,11 +209,24 @@ public final class Naite {
         if (limit < 1) {
             throw new IllegalArgumentException("limit must be at least 1");
         }
-        return named(bundle, () -> storage.versions(bundle, fromVersion, 1).stream()
-                .findFirst()
-                .flatMap(start -> storage.load(bundle, OptionalLong.of(start.version())))
+        return named(bundle, () -> newestUpTo(bundle, fromVersion)
                 .map(start -> walk(bundle, start, walk -> DocumentHistory.changes(walk, key, limit)))
                 .orElse(List.of()));
+    }
+
+    private Optional<StoredVersion> newestUpTo(String bundle, long version) {
+        while (true) {
+            List<VersionInfo> newest = storage.versions(bundle, version, 1);
+            if (newest.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<StoredVersion> stored =
+                    storage.load(bundle, OptionalLong.of(newest.getFirst().version()));
+            if (stored.isPresent()) {
+                return stored;
+            }
+            // It was pruned in between, which takes newer versions. So there is another one to start with, or none.
+        }
     }
 
     private <R> R walk(String bundle, StoredVersion start, Function<HistoryWalk, R> work) {
