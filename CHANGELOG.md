@@ -7,8 +7,8 @@ Before 1.0, minor versions may change the API. Every version reads what earlier 
 - `naite.versions(bundle, key)` lists the versions that added, changed or removed one document, all at once or page by page.
 - `naite.blame(bundle, key, version)` tells for each line of a document which version wrote it. Both work with everything that
   is already stored, from 0.1.0 on. The tables and the format are the same.
-- `lines()` and `toUnifiedDiff()` never mark a line as changed that both texts start or end with. Where the same line occurs
-  several times, such as an empty one, another of them may count as changed than in 0.4.0.
+- `lines()` and `toUnifiedDiff()` first pair the lines that both texts start with, then those that both end with, and compare only
+  the rest. Where the same line occurs several times, such as an empty one, another of them may count as changed than in 0.4.0.
 - `DocumentNotFoundException` is a new kind of `NaiteException`. A `switch` that lists every kind needs one more case.
 - For storages of your own: `history` is new and reads the rows of old versions in parts. It works without your doing anything, but
   then each version costs one more `load`.

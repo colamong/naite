@@ -133,7 +133,7 @@ The limits apply to what `after` changes. If `before` comes from outside too, ch
 What you have saved already stays readable and can be restored. Without Spring, call `maxDocumentBytes` and `maxBundleBytes`
 on the builder. naite does not limit how often someone may call you.
 `blame` compares the document again for every version that changed it, so it can take that long many times over. It and `lines()`
-also need memory for every line: between 1 and 2 GB of heap for a 16 MB document of nothing but line breaks.
+also need memory for every line: for a 16 MB document of nothing but line breaks, 1 GB of heap was too little and 2 GB were enough.
 
 **You can run as many servers as you like.** What a server remembers is only a guess: the database checks it in the same
 statement that reads or saves, so another server's version is never missed or overwritten. Inside a transaction of yours the
@@ -273,8 +273,8 @@ more round trip to the database, it is 1.69, 1.37 and 0.49 times.
 
 ### One document
 
-Following the document that changed most often through the whole history, 99th percentile in milliseconds, measured with the code
-of 0.5.0 on 2026-12-31. Next to it is what it takes only to read as many versions as each of the two needs, one by one and
+Following the document that changed most often, 99th percentile in milliseconds, measured with the code of 0.5.0 on
+2026-12-31. `versions` goes through the whole history, and `blame` stops once it knows who wrote every line. Next to it is what it takes only to read as many versions as each of the two needs, one by one and
 without comparing them:
 
 | History | Changed in | `versions(bundle, key)` / reading | `blame` / reading |
@@ -284,7 +284,7 @@ without comparing them:
 | langchain4j search engines, 6.5 KB | 51 of 52 | **0.5** / 5.5 | **0.6** / 5.6 |
 | OpenTelemetry instrumentation changelog, 426 KB | 100 of 100 | **15.7** / 96 | **23.7** / 95 |
 
-The time grows with the number of versions between the one you start from and the one where the answer is. The worst case is a
+The time grows with the number of versions between the one you start from and the one where the answer is. That is far for a
 document that hardly ever changes among others that do. We saved 10,000 versions that each change one line, only one of them in that
 document. Both calls took 0.05 s in a bundle of 9 documents, 0.16 s with 27 documents, and 0.46 s and 0.44 s with 227.
 `./gradlew :bench:run --args="document"` runs this again.
