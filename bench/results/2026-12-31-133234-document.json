@@ -1,0 +1,488 @@
+{
+  "suite" : "document",
+  "quick" : false,
+  "measuredAt" : "2026-12-31T13:32:34.520112",
+  "environment" : {
+    "commit" : "v0.4.0-dirty",
+    "machine" : "Apple M5 Pro",
+    "cpus" : "15",
+    "os" : "Mac OS X 27.2.1",
+    "java" : "21.0.12.1+1-LTS",
+    "postgresql.server_version" : "19.0 (Homebrew)",
+    "postgresql.fsync" : "on",
+    "postgresql.synchronous_commit" : "on",
+    "postgresql.wal_sync_method" : "open_datasync",
+    "postgresql.shared_buffers" : "4GB",
+    "postgresql.default_toast_compression" : "lz4",
+    "postgresql.max_wal_size" : "1GB",
+    "postgresql.autovacuum" : "on"
+  },
+  "verdicts" : [ {
+    "criterion" : 14,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "versions of a document p99",
+    "naite" : 8323.071,
+    "opponent" : "version-by-version",
+    "opponentValue" : 186384.383,
+    "ratio" : 0.04465540978291083,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "blame a document p99",
+    "naite" : 12476.415,
+    "opponent" : "version-by-version",
+    "opponentValue" : 134873.087,
+    "ratio" : 0.09250485235798007,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "versions of a document p99",
+    "naite" : 881.663,
+    "opponent" : "version-by-version",
+    "opponentValue" : 30998.527,
+    "ratio" : 0.028442093393663513,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "blame a document p99",
+    "naite" : 737.279,
+    "opponent" : "version-by-version",
+    "opponentValue" : 27672.575,
+    "ratio" : 0.02664294884014227,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "versions of a document p99",
+    "naite" : 673.791,
+    "opponent" : "version-by-version",
+    "opponentValue" : 8052.735,
+    "ratio" : 0.08367231754180413,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "blame a document p99",
+    "naite" : 1019.391,
+    "opponent" : "version-by-version",
+    "opponentValue" : 11599.871,
+    "ratio" : 0.08787951176353599,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "versions of a document p99",
+    "naite" : 17694.719,
+    "opponent" : "version-by-version",
+    "opponentValue" : 111738.879,
+    "ratio" : 0.15835776372877342,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  }, {
+    "criterion" : 14,
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "blame a document p99",
+    "naite" : 26411.007,
+    "opponent" : "version-by-version",
+    "opponentValue" : 104529.919,
+    "ratio" : 0.25266456965301964,
+    "atLeast" : false,
+    "limit" : 1.0,
+    "passed" : true
+  } ],
+  "measurements" : [ {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "versions that changed it",
+    "contender" : "naite",
+    "value" : 45.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "versions of a document p50",
+    "contender" : "naite",
+    "value" : 7163.903,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "versions of a document p99",
+    "contender" : "naite",
+    "value" : 8323.071,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "versions of a document p50",
+    "contender" : "version-by-version",
+    "value" : 106823.679,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "versions of a document p99",
+    "contender" : "version-by-version",
+    "value" : 186384.383,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "blame a document p50",
+    "contender" : "naite",
+    "value" : 11100.159,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "blame a document p99",
+    "contender" : "naite",
+    "value" : 12476.415,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "blame a document p50",
+    "contender" : "version-by-version",
+    "value" : 113377.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/tutorials",
+    "metric" : "blame a document p99",
+    "contender" : "version-by-version",
+    "value" : 134873.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "versions that changed it",
+    "contender" : "naite",
+    "value" : 6.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "versions of a document p50",
+    "contender" : "naite",
+    "value" : 571.903,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "versions of a document p99",
+    "contender" : "naite",
+    "value" : 881.663,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "versions of a document p50",
+    "contender" : "version-by-version",
+    "value" : 21397.503,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "versions of a document p99",
+    "contender" : "version-by-version",
+    "value" : 30998.527,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "blame a document p50",
+    "contender" : "naite",
+    "value" : 528.895,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "blame a document p99",
+    "contender" : "naite",
+    "value" : 737.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "blame a document p50",
+    "contender" : "version-by-version",
+    "value" : 21331.967,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java/docs",
+    "metric" : "blame a document p99",
+    "contender" : "version-by-version",
+    "value" : 27672.575,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "versions that changed it",
+    "contender" : "naite",
+    "value" : 51.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "versions of a document p50",
+    "contender" : "naite",
+    "value" : 481.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "versions of a document p99",
+    "contender" : "naite",
+    "value" : 673.791,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "versions of a document p50",
+    "contender" : "version-by-version",
+    "value" : 5767.167,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "versions of a document p99",
+    "contender" : "version-by-version",
+    "value" : 8052.735,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "blame a document p50",
+    "contender" : "naite",
+    "value" : 650.751,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "blame a document p99",
+    "contender" : "naite",
+    "value" : 1019.391,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "blame a document p50",
+    "contender" : "version-by-version",
+    "value" : 6664.191,
+    "unit" : "us"
+  }, {
+    "corpus" : "langchain4j/docs/docs/integrations/web-search-engines",
+    "metric" : "blame a document p99",
+    "contender" : "version-by-version",
+    "value" : 11599.871,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "versions that changed it",
+    "contender" : "naite",
+    "value" : 100.0,
+    "unit" : "versions"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "versions of a document p50",
+    "contender" : "naite",
+    "value" : 15679.487,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "versions of a document p99",
+    "contender" : "naite",
+    "value" : 17694.719,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "versions of a document p50",
+    "contender" : "version-by-version",
+    "value" : 93388.799,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "versions of a document p99",
+    "contender" : "version-by-version",
+    "value" : 111738.879,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "blame a document p50",
+    "contender" : "naite",
+    "value" : 23068.671,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "blame a document p99",
+    "contender" : "naite",
+    "value" : 26411.007,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "blame a document p50",
+    "contender" : "version-by-version",
+    "value" : 91291.647,
+    "unit" : "us"
+  }, {
+    "corpus" : "opentelemetry-java-instrumentation/CHANGELOG.md",
+    "metric" : "blame a document p99",
+    "contender" : "version-by-version",
+    "value" : 104529.919,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "documents",
+    "contender" : "naite",
+    "value" : 27.0,
+    "unit" : "documents"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "all versions of a rare one p50",
+    "contender" : "naite",
+    "value" : 188219.391,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "all versions of a rare one p99",
+    "contender" : "naite",
+    "value" : 218103.807,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "blame a rare one p50",
+    "contender" : "naite",
+    "value" : 185204.735,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "blame a rare one p99",
+    "contender" : "naite",
+    "value" : 206700.543,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "first page of a common one p50",
+    "contender" : "naite",
+    "value" : 9469.951,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "first page of a common one p99",
+    "contender" : "naite",
+    "value" : 10534.911,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "blame a common one p50",
+    "contender" : "naite",
+    "value" : 209977.343,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of langchain4j/docs/docs/tutorials",
+    "metric" : "blame a common one p99",
+    "contender" : "naite",
+    "value" : 214171.647,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "documents",
+    "contender" : "naite",
+    "value" : 9.0,
+    "unit" : "documents"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "all versions of a rare one p50",
+    "contender" : "naite",
+    "value" : 61505.535,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "all versions of a rare one p99",
+    "contender" : "naite",
+    "value" : 67076.095,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "blame a rare one p50",
+    "contender" : "naite",
+    "value" : 63209.471,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "blame a rare one p99",
+    "contender" : "naite",
+    "value" : 67698.687,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "first page of a common one p50",
+    "contender" : "naite",
+    "value" : 1261.567,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "first page of a common one p99",
+    "contender" : "naite",
+    "value" : 1575.935,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "blame a common one p50",
+    "contender" : "naite",
+    "value" : 4024.319,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java/docs",
+    "metric" : "blame a common one p99",
+    "contender" : "naite",
+    "value" : 4710.399,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "documents",
+    "contender" : "naite",
+    "value" : 227.0,
+    "unit" : "documents"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "all versions of a rare one p50",
+    "contender" : "naite",
+    "value" : 516423.679,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "all versions of a rare one p99",
+    "contender" : "naite",
+    "value" : 559415.295,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "blame a rare one p50",
+    "contender" : "naite",
+    "value" : 427032.575,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "blame a rare one p99",
+    "contender" : "naite",
+    "value" : 446169.087,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "first page of a common one p50",
+    "contender" : "naite",
+    "value" : 189005.823,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "first page of a common one p99",
+    "contender" : "naite",
+    "value" : 205127.679,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "blame a common one p50",
+    "contender" : "naite",
+    "value" : 424673.279,
+    "unit" : "us"
+  }, {
+    "corpus" : "10,000 versions of opentelemetry-java-instrumentation/",
+    "metric" : "blame a common one p99",
+    "contender" : "naite",
+    "value" : 480247.807,
+    "unit" : "us"
+  } ]
+}

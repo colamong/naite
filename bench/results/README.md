@@ -23,6 +23,12 @@ opponent, and naite took 47% instead of 50% in the history where it does worst.
 Other programs used the machine during these runs. The load average was between 3 and 19 on 15 cores when they started, and part of
 that is the benchmark itself.
 
+## 2026-12-31
+
+`2026-12-31-134736-document.json` is the source of the table about one document, from commit `65aae1c`.
+`2026-12-31-133234-document.json` is from code that was not committed yet. There, `blame` was compared with reading every version
+even where it needs only half of them, so the second run is stricter. Everything passed in both.
+
 ## 2026-12-27
 
 The README of 0.3.0 was updated with the numbers from commit `71e4c8e`. Its library code is the same as in 0.3.0:

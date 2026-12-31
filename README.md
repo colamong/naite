@@ -207,7 +207,7 @@ depends on the plan, and the data lives on their side.
 
 ## Numbers
 
-Measured with the code of 0.4.0 on 2026-12-28: histories of real documentation from open source projects, on one machine, with
+Measured with the code of 0.4.0 on 2026-12-28, except for the [last table](#one-document): histories of real documentation from open source projects, on one machine, with
 the same PostgreSQL for everyone. JaVers and Envers got the setup that favours them: one entity for each document, and only changed
 documents saved. The [raw results](bench/results), the [setup](docs/design.md) (Korean) and all code are here;
 `./gradlew :bench:run --args="versus"` runs it again.
@@ -271,8 +271,27 @@ saving at 49 KB from 3,033 to 520.
 versions per second at 541 KB and 2.21 times at 49 KB, but only 0.73 times at 6.5 KB. With the cache off, when a save needs one
 more round trip to the database, it is 1.69, 1.37 and 0.49 times.
 
+### One document
+
+Following the document that changed most often through the whole history, 99th percentile in milliseconds, measured with the code
+of 0.5.0 on 2026-12-31. Next to it is what it takes only to read as many versions as each of the two needs, one by one and
+without comparing them:
+
+| History | Changed in | `versions(bundle, key)` / reading | `blame` / reading |
+|---|---|---|---|
+| langchain4j tutorials, 541 KB | 45 of 100 | **7.3** / 111 | **11.3** / 112 |
+| OpenTelemetry Java docs, 49 KB | 6 of 100 | **0.6** / 20.4 | **0.5** / 9.7 |
+| langchain4j search engines, 6.5 KB | 51 of 52 | **0.5** / 5.5 | **0.6** / 5.6 |
+| OpenTelemetry instrumentation changelog, 426 KB | 100 of 100 | **15.7** / 96 | **23.7** / 95 |
+
+The time grows with the number of versions between the one you start from and the one where the answer is. The worst case is a
+document that hardly ever changes among others that do. We saved 10,000 versions that each change one line, only one of them in that
+document. Both calls took 0.05 s in a bundle of 9 documents, 0.16 s with 27 documents, and 0.46 s and 0.44 s with 227.
+`./gradlew :bench:run --args="document"` runs this again.
+
 Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of random damage to stored rows without one wrong answer, and
-10,000 races of 32 writers for the same bundle.
+10,000 races of 32 writers for the same bundle. The versions and the blame of a document are compared with a much simpler
+implementation in 10,000 random histories.
 
 What we did not check: we planned to watch three developers who had never seen naite follow this page. That has not
 happened. Instead, three AI agents that had never seen naite started from this page and built small applications. All
