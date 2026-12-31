@@ -125,10 +125,11 @@ final class Main {
         if (parts.contains("follow")) {
             for (Corpus corpus : Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 5, 8, 9))) {
                 new DocumentSuite(report, quick ? 20 : 200).run(corpus);
-                for (String question : List.of(DocumentSuite.VERSIONS, DocumentSuite.BLAME)) {
-                    report.judge(
-                            16, corpus.name(), DocumentSuite.METRIC + " p99", question, DocumentSuite.READ_ALL, false, 1);
-                }
+                String metric = DocumentSuite.METRIC + " p99";
+                report.judge(
+                        16, corpus.name(), metric, DocumentSuite.VERSIONS, DocumentSuite.READ_ALL, false, 1);
+                report.judge(
+                        16, corpus.name(), metric, DocumentSuite.BLAME, DocumentSuite.READ_FOR_BLAME, false, 1);
             }
         }
         if (parts.contains("long")) {

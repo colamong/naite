@@ -21,6 +21,7 @@ final class DocumentSuite {
     static final String VERSIONS = "versions";
     static final String BLAME = "blame";
     static final String READ_ALL = "read-every-version";
+    static final String READ_FOR_BLAME = "read-as-far-as-blame";
 
     private static final String BUNDLE = "bundle";
     private static final int DIGITS = 3;
@@ -53,13 +54,25 @@ final class DocumentSuite {
             }
             database.execute("VACUUM ANALYZE");
             report.add(corpus.name(), "versions that changed it", "naite", naite.versions(BUNDLE, key).size(), "versions");
-            // What an application does without this feature. It would still have to compare the texts that it reads.
-            Runnable readAll = () -> IntStream.rangeClosed(1, latest)
-                    .forEach(version -> naite.read(BUNDLE, version).documents().get(key));
+            long oldestWriter = naite.blame(BUNDLE, key, latest).stream()
+                    .mapToLong(line -> line.changedIn().orElseThrow().version())
+                    .min()
+                    .orElseThrow();
             measure(corpus.name(), List.of(
                     new Task(VERSIONS, () -> naite.versions(BUNDLE, key)),
                     new Task(BLAME, () -> naite.blame(BUNDLE, key, latest)),
-                    new Task(READ_ALL, readAll)));
+                    new Task(READ_ALL, () -> read(naite, 1, latest)),
+                    new Task(READ_FOR_BLAME, () -> read(naite, Math.max(1, oldestWriter - 1), latest))));
+        }
+    }
+
+    /**
+     * The least that an application has to do without this feature. It would still have to compare the texts, and it does
+     * not know in advance how far back it has to read.
+     */
+    private static void read(Naite naite, long oldest, long latest) {
+        for (long version = latest; version >= oldest; version--) {
+            naite.read(BUNDLE, version);
         }
     }
 
