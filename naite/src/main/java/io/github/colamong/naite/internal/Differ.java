@@ -65,10 +65,9 @@ public final class Differ {
 
     /** @param allLines the lines of everything the caller is about to compare; the more, the less thorough */
     static List<LineChange> changes(List<String> before, List<String> after, long allLines) {
-        BitSet changedBefore = new BitSet();
-        BitSet changedAfter = new BitSet();
-        markChanges(before, changedBefore, after, changedAfter, LineMatcher.stepsFor(allLines));
-
+        ChangedLines changed = changedLines(before, after, allLines);
+        BitSet changedBefore = changed.before();
+        BitSet changedAfter = changed.after();
         List<LineChange> changes = new ArrayList<>();
         int i = 0;
         int j = 0;
@@ -90,6 +89,41 @@ public final class Differ {
             j = endAfter + 1;
         }
         return List.copyOf(changes);
+    }
+
+    /** The positions of the lines that have no partner on the other side. */
+    record ChangedLines(BitSet before, BitSet after) {}
+
+    /**
+     * Lines that both texts start or end with are partners, whatever else is possible. So a caller who has left them out
+     * already gets the same answer.
+     *
+     * @param allLines as in {@link #changes}
+     */
+    static ChangedLines changedLines(List<String> before, List<String> after, long allLines) {
+        int shorter = Math.min(before.size(), after.size());
+        int start = 0;
+        while (start < shorter && before.get(start).equals(after.get(start))) {
+            start++;
+        }
+        int end = 0;
+        while (end < shorter - start
+                && before.get(before.size() - 1 - end).equals(after.get(after.size() - 1 - end))) {
+            end++;
+        }
+        BitSet changedBefore = new BitSet();
+        BitSet changedAfter = new BitSet();
+        markChanges(
+                before.subList(start, before.size() - end),
+                changedBefore,
+                after.subList(start, after.size() - end),
+                changedAfter,
+                LineMatcher.stepsFor(allLines));
+        return new ChangedLines(shifted(changedBefore, start), shifted(changedAfter, start));
+    }
+
+    private static BitSet shifted(BitSet lines, int by) {
+        return by == 0 ? lines : lines.stream().map(line -> line + by).collect(BitSet::new, BitSet::set, BitSet::or);
     }
 
     /**

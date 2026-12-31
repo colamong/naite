@@ -63,6 +63,37 @@ class DifferTest {
         }
     }
 
+    /** Lines that repeat can be paired in several ways. The changes must stay between what both texts share. */
+    @Test
+    void changesNothingThatBothTextsStartOrEndWith() {
+        Random random = new Random(7);
+        for (int i = 0; i < 2000; i++) {
+            List<String> before = repeatedLines(random);
+            List<String> after = repeatedLines(random);
+            int most = Math.min(before.size(), after.size());
+            int start = 0;
+            while (start < most && before.get(start).equals(after.get(start))) {
+                start++;
+            }
+            int end = 0;
+            while (end < most - start && before.reversed().get(end).equals(after.reversed().get(end))) {
+                end++;
+            }
+            List<LineChange> changes = lines(String.join("", before), String.join("", after));
+            if (!changes.isEmpty()) {
+                LineChange last = changes.getLast();
+                assertThat(changes.getFirst().beforeLine()).as("round %d", i).isGreaterThan(start);
+                assertThat(last.beforeLine() - 1 + last.before().size())
+                        .as("round %d", i)
+                        .isLessThanOrEqualTo(before.size() - end);
+            }
+        }
+    }
+
+    private static List<String> repeatedLines(Random random) {
+        return random.ints(random.nextInt(9), 0, 3).mapToObj(line -> line + "\n").toList();
+    }
+
     private static String replay(String before, List<LineChange> changes) {
         List<String> old = before.isEmpty() ? List.of() : List.of(before.split("(?<=\n)"));
         StringBuilder text = new StringBuilder();
