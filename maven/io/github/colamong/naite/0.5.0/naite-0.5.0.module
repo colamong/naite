@@ -1,0 +1,89 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.colamong",
+    "module": "naite",
+    "version": "0.5.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "naite-0.5.0.jar",
+          "url": "naite-0.5.0.jar",
+          "size": 164325,
+          "sha512": "dc60a4b53564dae7bb19366b5c598b362b97b407406242be6546aabcd5399350d34b8933730f77e68a90298e445bd1a816fceaf4b91481813293b1dc1ec3b21a",
+          "sha256": "900304cfdfd712efa8910e686403459f71f692b096550c5874d6d1cbf09ad9c2",
+          "sha1": "cb6b895f60b3058883ac3fad472596870330ec02",
+          "md5": "7cf764ddd41e5d1d1ec42c2598fd73da"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "com.github.luben",
+          "module": "zstd-jni",
+          "version": {
+            "requires": "1.6.0-3"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "naite-0.5.0.jar",
+          "url": "naite-0.5.0.jar",
+          "size": 164325,
+          "sha512": "dc60a4b53564dae7bb19366b5c598b362b97b407406242be6546aabcd5399350d34b8933730f77e68a90298e445bd1a816fceaf4b91481813293b1dc1ec3b21a",
+          "sha256": "900304cfdfd712efa8910e686403459f71f692b096550c5874d6d1cbf09ad9c2",
+          "sha1": "cb6b895f60b3058883ac3fad472596870330ec02",
+          "md5": "7cf764ddd41e5d1d1ec42c2598fd73da"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "naite-0.5.0-sources.jar",
+          "url": "naite-0.5.0-sources.jar",
+          "size": 73728,
+          "sha512": "3ccb0bf286ce23638160cc6d5a3bd5706af370e33477f0915c412763d67423baffe60332f60c336e15393f3e9f25e29ede95a2522ef762faaae127d598b0d0d9",
+          "sha256": "9d346b114ee14ddd40f33f83e6be7397265393b64b88d7fdf1e5c3df3ce24562",
+          "sha1": "a82dfc0e6c0d8f28aa6621369a5b2b5bc92ff143",
+          "md5": "35c137407517e2ec225e607a9b318e25"
+        }
+      ]
+    }
+  ]
+}
