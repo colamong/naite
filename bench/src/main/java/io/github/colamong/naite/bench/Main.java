@@ -10,7 +10,10 @@ import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** {@code ./gradlew :bench:run --args="snapshot [size|read|growth|write] [--quick]"}, or {@code versus [size|speed|retention]}. */
+/**
+ * {@code ./gradlew :bench:run --args="snapshot [size|read|growth|write] [--quick]"}, or
+ * {@code versus [size|speed|retention]}, or {@code document [follow|long]}.
+ */
 final class Main {
 
     private static final Function<Database, Contender> NAITE =
@@ -39,9 +42,11 @@ final class Main {
 
     private static final Map<String, List<String>> PARTS = Map.of(
             "snapshot", List.of("size", "read", "growth", "write"),
-            "versus", List.of("size", "speed", "retention"));
+            "versus", List.of("size", "speed", "retention"),
+            "document", List.of("follow", "long"));
     private static final String USAGE =
-            "usage: snapshot [size|read|growth|write] [--quick] or versus [size|speed|retention] [--quick]";
+            "usage: snapshot [size|read|growth|write], versus [size|speed|retention] or document [follow|long]"
+                    + " [--quick]";
 
     /** Hibernate reports its configuration at every start. Kept here because loggers are garbage collected. */
     private static final Logger HIBERNATE = Logger.getLogger("org.hibernate");
@@ -61,10 +66,10 @@ final class Main {
         }
         Set<String> parts = options.isEmpty() ? Set.copyOf(PARTS.get(suite)) : options;
         Report report = new Report();
-        if (suite.equals("snapshot")) {
-            snapshot(report, parts, quick, options.isEmpty());
-        } else {
-            versus(report, parts, quick);
+        switch (suite) {
+            case "snapshot" -> snapshot(report, parts, quick, options.isEmpty());
+            case "versus" -> versus(report, parts, quick);
+            default -> document(report, parts, quick);
         }
         report.write(suite, quick);
     }
@@ -112,6 +117,23 @@ final class Main {
             new RetentionSuite(report, 100).run(corpus, contenders);
             for (String metric : List.of(RetentionSuite.READABLE, RetentionSuite.COMPARABLE)) {
                 report.judge(13, corpus.name(), metric, "naite", RetentionSuite.EXPECTED, true, 1);
+            }
+        }
+    }
+
+    private static void document(Report report, Set<String> parts, boolean quick) {
+        if (parts.contains("follow")) {
+            for (Corpus corpus : Corpus.load(quick ? Set.of(5, 8) : Set.of(1, 5, 8, 9))) {
+                new DocumentSuite(report, quick ? 20 : 200).run(corpus);
+                for (String question : List.of(DocumentSuite.VERSIONS, DocumentSuite.BLAME)) {
+                    report.judge(
+                            16, corpus.name(), DocumentSuite.METRIC + " p99", question, DocumentSuite.READ_ALL, false, 1);
+                }
+            }
+        }
+        if (parts.contains("long")) {
+            for (Corpus corpus : Corpus.load(quick ? Set.of(5) : Set.of(1, 5, 11))) {
+                new DocumentSuite(report, quick ? 5 : 20).runLong(corpus, quick ? 1_000 : 10_000);
             }
         }
     }
