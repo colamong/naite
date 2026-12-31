@@ -2,7 +2,7 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
-## 0.4.0 (not released yet)
+## 0.4.0 (2026-12-31)
 
 - Saving takes one round trip to the database instead of two if this server read or saved the latest version before, and reading
   the latest version again neither sends nor decompresses documents. `naite.head-cache`, or `headCacheBytes` on the builder, sets

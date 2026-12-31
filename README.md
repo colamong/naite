@@ -20,7 +20,7 @@ naite needs Java 21 and PostgreSQL 16 or later. With Spring Boot 4.1 or 4.2:
 
 ```kotlin
 dependencies {
-    implementation("io.github.colamong:naite-spring-boot-starter:0.3.0")
+    implementation("io.github.colamong:naite-spring-boot-starter:0.4.0")
     runtimeOnly("org.postgresql:postgresql")
 }
 ```
@@ -32,7 +32,7 @@ dependencies {
 <dependency>
   <groupId>io.github.colamong</groupId>
   <artifactId>naite-spring-boot-starter</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
 </dependency>
 <dependency>
   <groupId>org.postgresql</groupId>
@@ -152,7 +152,7 @@ not at all.
 ### Without Spring
 
 ```java
-Naite naite = Naite.jdbc(dataSource).retention(Retention.maxVersions(100)).build(); // io.github.colamong:naite:0.3.0
+Naite naite = Naite.jdbc(dataSource).retention(Retention.maxVersions(100)).build(); // io.github.colamong:naite:0.4.0
 Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // takes part in your transaction
 Naite fake = Naite.inMemory().build();          // for tests

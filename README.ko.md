@@ -20,7 +20,7 @@ Java 21과 PostgreSQL 16 이상이 필요합니다. Spring Boot 4.1이나 4.2에
 
 ```kotlin
 dependencies {
-    implementation("io.github.colamong:naite-spring-boot-starter:0.3.0")
+    implementation("io.github.colamong:naite-spring-boot-starter:0.4.0")
     runtimeOnly("org.postgresql:postgresql")
 }
 ```
@@ -32,7 +32,7 @@ dependencies {
 <dependency>
   <groupId>io.github.colamong</groupId>
   <artifactId>naite-spring-boot-starter</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
 </dependency>
 <dependency>
   <groupId>org.postgresql</groupId>
@@ -146,7 +146,7 @@ Java에서는 `Retention.maxAge(Duration.ofDays(90)).andMinVersions(10)`으로 �
 ### Spring 없이
 
 ```java
-Naite naite = Naite.jdbc(dataSource).retention(Retention.maxVersions(100)).build(); // io.github.colamong:naite:0.3.0
+Naite naite = Naite.jdbc(dataSource).retention(Retention.maxVersions(100)).build(); // io.github.colamong:naite:0.4.0
 Naite.createSchema(dataSource);
 naite.on(connection).save(bundle, v1, changes); // 호출한 쪽의 트랜잭션에 참여
 Naite fake = Naite.inMemory().build();          // 시험용
