@@ -6,8 +6,8 @@
 [한국어](README.ko.md)
 
 Wikis, prompts, policies, configuration: when your Java application stores text that people edit, sooner or later someone
-asks what changed, and how to get the old version back. naite saves, lists, compares and restores versions of a set of
-documents, and removes old ones when you no longer want them.
+asks what changed, who wrote a line, and how to get the old version back. naite saves, lists, compares and restores versions
+of a set of documents, and removes old ones when you no longer want them.
 
 ![A handbook with a list of versions and the changes of the latest one](docs/images/example.png)
 
@@ -89,12 +89,28 @@ a draft that `save` would refuse, for example because it is [too long](#settings
 It only finds out which documents changed. The comparison line by line runs when you call `lines()` or `toUnifiedDiff()`,
 and its time grows with the length of the documents.
 
+To follow one document, ask which versions changed it, and which version wrote each of its lines:
+
+```java
+naite.versions(bundle, "faq.md").forEach(System.out::println);
+
+for (BlamedLine line : naite.blame(bundle, "faq.md", 12)) { // as it was in version 12
+    String who = line.changedIn().flatMap(VersionInfo::author).orElse("?");
+    System.out.print(who + "  " + line.text());
+}
+```
+
+Where retention has removed the older versions, nobody knows any more who wrote what was already there, so `changedIn()` is
+empty. A line that `restore` brings back counts as written by the restore. Renames are not followed: to naite, a renamed document
+is one that was removed and one that was added. Both calls go through the history, so they take [longer](#one-document) the
+further back they have to look.
+
 Good to know:
 
 - `versions` lists the newest first, with `version()`, `createdAt()`, `author()` and `message()`.
   `versions(bundle, from, limit)` reads one page.
 - Reading a version that was removed or never existed throws `VersionNotFoundException`. `latest` returns an empty `Optional`
-  if there is no such bundle.
+  if there is no such bundle. `blame` throws `DocumentNotFoundException` if the version has no such document.
 - A save with the same content still makes a new version, which counts for `max-versions` and `min-versions`.
 - The Javadoc has the details; start with [Naite.java](naite/src/main/java/io/github/colamong/naite/Naite.java).
 
@@ -116,6 +132,8 @@ long a comparison takes: documents made to be slow, with one letter per line, to
 The limits apply to what `after` changes. If `before` comes from outside too, check it with `naite.diff(Map.of(), before)`.
 What you have saved already stays readable and can be restored. Without Spring, call `maxDocumentBytes` and `maxBundleBytes`
 on the builder. naite does not limit how often someone may call you.
+`blame` compares the document again for every version that changed it, so it can take that long many times over. It and `lines()`
+also need memory for every line: between 1 and 2 GB of heap for a 16 MB document of nothing but line breaks.
 
 **You can run as many servers as you like.** What a server remembers is only a guess: the database checks it in the same
 statement that reads or saves, so another server's version is never missed or overwritten. Inside a transaction of yours the

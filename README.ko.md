@@ -87,11 +87,27 @@ naite.save(bundle, latest.version(), draft);
 
 어떤 문서가 바뀌었는지만 찾습니다. 줄 단위 비교는 `lines()`나 `toUnifiedDiff()`를 부를 때 하고, 문서가 길수록 오래 걸립니다.
 
+문서 하나의 이력도 볼 수 있습니다. 그 문서를 바꾼 버전만 모으거나, 줄마다 어느 버전에서 쓴 것인지 찾습니다.
+
+```java
+naite.versions(bundle, "faq.md").forEach(System.out::println);
+
+for (BlamedLine line : naite.blame(bundle, "faq.md", 12)) { // 12번 버전의 내용을 기준으로 봅니다
+    String who = line.changedIn().flatMap(VersionInfo::author).orElse("?");
+    System.out.print(who + "  " + line.text());
+}
+```
+
+옛 버전을 지웠다면, 남은 가장 오래된 버전에 이미 있던 줄은 누가 썼는지 알 수 없습니다. 그런 줄의 `changedIn()`은 비어 있습니다.
+`restore`로 돌아온 줄은 복원한 버전이 쓴 것으로 나옵니다. 문서 이름을 바꾸면 이어서 보지 않습니다. naite는 이름 바꾸기를
+삭제와 추가로 저장하기 때문입니다. 둘 다 이력을 거슬러 올라가며 찾으므로, 멀리 갈수록 [오래 걸립니다](#문서-하나의-이력).
+
 알아 두면 좋은 점입니다.
 
 - `versions`는 최신 버전부터 보여 줍니다. 버전마다 `version()`, `createdAt()`, `author()`, `message()`가 있습니다. 나눠 읽을
   때는 `versions(bundle, from, limit)`을 씁니다.
 - 지워졌거나 없는 버전을 읽으면 `VersionNotFoundException`이 납니다. 묶음이 없을 때 `latest`는 빈 `Optional`을 돌려줍니다.
+  그 버전에 없는 문서를 `blame`으로 찾으면 `DocumentNotFoundException`이 납니다.
 - 내용이 같아도 저장하면 새 버전이 생기고, `max-versions`와 `min-versions` 개수에도 들어갑니다.
 - 자세한 설명은 Javadoc에 있습니다. [Naite.java](naite/src/main/java/io/github/colamong/naite/Naite.java)부터 보세요.
 
@@ -113,6 +129,8 @@ naite.save(bundle, latest.version(), draft);
 것이면 `naite.diff(Map.of(), before)`로 먼저 확인하세요.
 이미 저장한 문서는 그대로 읽고 복원할 수 있습니다. Spring 없이 쓸 때는 빌더의 `maxDocumentBytes`와 `maxBundleBytes`를 부릅니다.
 한 사람이 요청을 너무 자주 보내는 것은 naite가 막지 않습니다.
+`blame`은 문서가 바뀐 버전마다 비교를 다시 하므로, 이런 문서에서는 위 시간이 여러 번 걸릴 수 있습니다. `blame`과 `lines()`는 줄 수만큼
+메모리도 씁니다. 줄바꿈만으로 채운 16MB 문서에는 힙이 1~2GB 필요했습니다.
 
 **서버는 몇 대든 함께 쓸 수 있습니다.** 서버가 기억하는 최신 버전은 틀릴 수 있다고 보고, 읽거나 저장하는 바로 그 문장에서 DB가
 맞는지 확인합니다. 그래서 다른 서버가 저장한 버전을 놓치거나 덮어쓰지 않습니다. 호출하는 쪽의 트랜잭션 안에서는 최신
