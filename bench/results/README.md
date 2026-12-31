@@ -25,9 +25,10 @@ that is the benchmark itself.
 
 ## 2026-12-31
 
-`2026-12-31-134736-document.json` is the source of the table about one document, from commit `65aae1c`.
+`2026-12-31-140657-document.json` is the source of the table about one document, from commit `f885b0c`.
+`2026-12-31-134736-document.json` is from `65aae1c`, before a fix changed how `versions` finds the version to start with.
 `2026-12-31-133234-document.json` is from code that was not committed yet. There, `blame` was compared with reading every version
-even where it needs only half of them, so the second run is stricter. Everything passed in both.
+even where it needs only half of them, so the later runs are stricter. Everything passed in all three.
 
 ## 2026-12-27
 

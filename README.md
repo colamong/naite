@@ -279,14 +279,14 @@ without comparing them:
 
 | History | Changed in | `versions(bundle, key)` / reading | `blame` / reading |
 |---|---|---|---|
-| langchain4j tutorials, 541 KB | 45 of 100 | **7.3** / 111 | **11.3** / 112 |
-| OpenTelemetry Java docs, 49 KB | 6 of 100 | **0.6** / 20.4 | **0.5** / 9.7 |
-| langchain4j search engines, 6.5 KB | 51 of 52 | **0.5** / 5.5 | **0.6** / 5.6 |
-| OpenTelemetry instrumentation changelog, 426 KB | 100 of 100 | **15.7** / 96 | **23.7** / 95 |
+| langchain4j tutorials, 541 KB | 45 of 100 | **7.1** / 119 | **12.3** / 114 |
+| OpenTelemetry Java docs, 49 KB | 6 of 100 | **0.5** / 20.7 | **0.5** / 9.9 |
+| langchain4j search engines, 6.5 KB | 51 of 52 | **0.4** / 5.6 | **0.5** / 5.6 |
+| OpenTelemetry instrumentation changelog, 426 KB | 100 of 100 | **16.5** / 105 | **25.0** / 106 |
 
 The time grows with the number of versions between the one you start from and the one where the answer is. That is far for a
 document that hardly ever changes among others that do. We saved 10,000 versions that each change one line, only one of them in that
-document. Both calls took 0.05 s in a bundle of 9 documents, 0.16 s with 27 documents, and 0.46 s and 0.44 s with 227.
+document. `versions` and `blame` took 0.06 s and 0.05 s in a bundle of 9 documents, 0.17 s and 0.19 s with 27, and 0.46 s and 0.44 s with 227.
 `./gradlew :bench:run --args="document"` runs this again.
 
 Tests also cover 100,000 random versions compared byte by byte, 10,000 rounds of random damage to stored rows without one wrong answer, and
