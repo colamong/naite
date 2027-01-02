@@ -174,6 +174,9 @@ class StoredSkillsTest {
 
     @Test
     void theExampleRestoresOneSkillAndLeavesTheOtherAlone() {
+        naite.save("refund", 0, Map.of("mine.md", "Keep this.\n"));
+        naite.save("shipping", 0, Map.of("mine.md", "Keep this too.\n"));
+
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         SkillsExample.run(naite, new PrintStream(printed, true, StandardCharsets.UTF_8));
 
@@ -185,8 +188,17 @@ class StoredSkillsTest {
                         "within 3 days",
                         "within 30 days",
                         "within 2 days");
-        assertThat(naite.diff("refund", 1, 3).changes()).isEmpty();
-        assertThat(naite.versions("refund")).extracting(VersionInfo::version).containsExactly(3L, 2L, 1L);
-        assertThat(naite.versions("shipping")).extracting(VersionInfo::version).containsExactly(2L, 1L);
+        assertThat(naite.versions("refund")).hasSize(1);
+        assertThat(naite.versions("shipping")).hasSize(1);
+        String refund = bundleOfTheExample("/refund");
+        assertThat(naite.diff(refund, 1, 3).changes()).isEmpty();
+        assertThat(naite.versions(refund)).extracting(VersionInfo::version).containsExactly(3L, 2L, 1L);
+        assertThat(naite.versions(bundleOfTheExample("/shipping")))
+                .extracting(VersionInfo::version)
+                .containsExactly(2L, 1L);
+    }
+
+    private static String bundleOfTheExample(String ending) {
+        return naite.bundles().stream().filter(name -> name.endsWith(ending)).findFirst().orElseThrow();
     }
 }

@@ -8,15 +8,15 @@ import dev.langchain4j.test.mock.MockChatModel;
 import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.Naite;
-import io.github.colamong.naite.Snapshot;
 import io.github.colamong.naite.example.langchain4j.StoredSkills.Assistant;
 import java.io.PrintStream;
 import java.util.Map;
+import java.util.UUID;
 import org.postgresql.ds.PGSimpleDataSource;
 
 /**
  * Changes two skills of a running agent and takes one of the changes back. Run it with
- * {@code ./gradlew :example-langchain4j:run}.
+ * {@code ./gradlew :example-langchain4j:run}. Each run adds two small bundles of its own and leaves them there.
  */
 public final class SkillsExample {
 
@@ -59,31 +59,30 @@ public final class SkillsExample {
     }
 
     static void run(Naite naite, PrintStream out) {
-        long refund = naite.save(
-                "refund",
-                latestVersion(naite, "refund"),
+        String run = "example-langchain4j/" + UUID.randomUUID(); // Leaves the bundles of others alone.
+        String refund = run + "/refund";
+        String shipping = run + "/shipping";
+        long good = naite.save(
+                refund,
+                0,
                 Map.of("SKILL.md", REFUND, "references/exceptions.md", EXCEPTIONS),
                 Commit.by("Mina").message("Write down the refund policy"));
-        long shipping = naite.save("shipping", latestVersion(naite, "shipping"), Map.of("SKILL.md", SHIPPING));
-        Assistant assistant = StoredSkills.assistant(modelThatRepeatsTheSkill(), naite, "refund", "shipping");
+        long slow = naite.save(shipping, 0, Map.of("SKILL.md", SHIPPING));
+        Assistant assistant = StoredSkills.assistant(modelThatRepeatsTheSkill(), naite, refund, shipping);
         out.println("The agent is told:\n" + assistant.chat("refund"));
 
-        long edited = naite.save(
-                "refund",
+        long bad = naite.save(
                 refund,
+                good,
                 Changes.builder().put("SKILL.md", REFUND.replace("30 days", "3 days")).build(),
                 Commit.by("Jonas").message("Shorten the return period"));
-        naite.save("shipping", shipping, Map.of("SKILL.md", SHIPPING.replace("5 days", "2 days")));
-        out.println("\nJonas changes the skill:\n" + naite.diff("refund", refund, edited).toUnifiedDiff());
+        naite.save(shipping, slow, Map.of("SKILL.md", SHIPPING.replace("5 days", "2 days")));
+        out.println("\nJonas changes the skill:\n" + naite.diff(refund, good, bad).toUnifiedDiff());
         out.println("The same agent is now told:\n" + assistant.chat("refund"));
 
-        naite.restore("refund", refund, edited, Commit.by("Mina").message("Back to 30 days"));
+        naite.restore(refund, good, bad, Commit.by("Mina").message("Back to 30 days"));
         out.println("\nMina restores this skill only:\n" + assistant.chat("refund"));
         out.println("\nThe other skill keeps its change:\n" + assistant.chat("shipping"));
-    }
-
-    private static long latestVersion(Naite naite, String skill) {
-        return naite.latest(skill).map(Snapshot::version).orElse(0L);
     }
 
     /** Stands in for a real model: activates the skill that the message names, and answers with what the skill says. */
