@@ -180,6 +180,21 @@ Naite fake = Naite.inMemory().build();          // for tests
 in-memory variant ignores the connection, which may be null: a save takes effect at once, and a rollback does not undo it.
 Test what has to be rolled back against PostgreSQL.
 
+### Skills of a LangChain4j agent
+
+A [skill](https://agentskills.io) is a `SKILL.md` and the files next to it, so each skill can be a bundle. In
+[this example](example-langchain4j) an agent uses two skills, and both are changed while it runs. Then one of them is restored.
+The agent uses the latest versions from the next message on. A mock that repeats the skill takes the place of the language model:
+
+```bash
+scripts/pg-start.sh && ./gradlew :example-langchain4j:run
+```
+
+[StoredSkills.java](example-langchain4j/src/main/java/io/github/colamong/naite/example/langchain4j/StoredSkills.java)
+turns a version into a `Skill` of LangChain4j 1.26 in about 15 lines. About half of them read the front matter of `SKILL.md`,
+because LangChain4j does that only for files in a directory or on the classpath. Images and other binary files of a skill do not
+fit in naite. What a chat memory holds from an older version stays there after a restore.
+
 ## Compared with what you might use today
 
 Checked on 2026-12-26.

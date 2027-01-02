@@ -174,6 +174,21 @@ Naite fake = Naite.inMemory().build();          // 시험용
 메모리 방식은 연결을 쓰지 않으므로 null을 넘겨도 됩니다. 대신 저장이 바로 반영되고 롤백해도 취소되지 않습니다. 롤백이
 중요한 동작은 PostgreSQL로 시험하세요.
 
+### LangChain4j 에이전트의 스킬
+
+[스킬](https://agentskills.io) 하나는 `SKILL.md`와 그 옆의 파일들이므로, 스킬 하나를 묶음 하나로 저장할 수 있습니다.
+[이 예제](example-langchain4j)에서는 에이전트가 스킬 두 개를 쓰는 동안 둘 다 고친 뒤 하나만 되돌립니다. 에이전트는 다음 메시지부터
+최신 버전을 씁니다. 언어 모델 자리에는 스킬 내용을 그대로 답하는 가짜 모델을 넣었습니다.
+
+```bash
+scripts/pg-start.sh && ./gradlew :example-langchain4j:run
+```
+
+[StoredSkills.java](example-langchain4j/src/main/java/io/github/colamong/naite/example/langchain4j/StoredSkills.java)가
+저장된 버전을 LangChain4j 1.26의 `Skill`로 바꿉니다. 15줄쯤이고, 그중 절반쯤은 `SKILL.md`의 머리말(front matter)을 읽는 코드입니다.
+LangChain4j는 디렉터리나 클래스패스에 있는 파일의 머리말만 읽어 주기 때문입니다. 스킬에 딸린 이미지 같은 바이너리 파일은
+naite에 저장할 수 없습니다. 되돌려도 채팅 메모리에 이미 들어간 옛 내용은 그대로 남습니다.
+
 ## 지금 쓰는 방법과 비교
 
 2026-12-26에 확인했습니다.
