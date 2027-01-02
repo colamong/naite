@@ -185,7 +185,7 @@ scripts/pg-start.sh && ./gradlew :example-langchain4j:run
 ```
 
 [StoredSkills.java](example-langchain4j/src/main/java/io/github/colamong/naite/example/langchain4j/StoredSkills.java)가
-저장된 버전을 LangChain4j 1.26의 `Skill`로 바꿉니다. 15줄쯤이고, 그중 절반쯤은 `SKILL.md`의 머리말(front matter)을 읽는 코드입니다.
+저장된 버전을 LangChain4j 1.26의 `Skill`로 바꿉니다. 18줄이고, 그중 절반 가까이는 `SKILL.md`의 머리말(front matter)을 읽는 코드입니다.
 LangChain4j는 디렉터리나 클래스패스에 있는 파일의 머리말만 읽어 주기 때문입니다. 스킬에 딸린 이미지 같은 바이너리 파일은
 naite에 저장할 수 없습니다. 되돌려도 채팅 메모리에 이미 들어간 옛 내용은 그대로 남습니다.
 

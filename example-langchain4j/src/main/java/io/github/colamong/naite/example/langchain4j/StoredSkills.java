@@ -5,10 +5,12 @@ import dev.langchain4j.service.AiServices;
 import dev.langchain4j.skills.Skill;
 import dev.langchain4j.skills.SkillResource;
 import dev.langchain4j.skills.Skills;
+import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.Naite;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.commonmark.ext.front.matter.YamlFrontMatterExtension;
 import org.commonmark.ext.front.matter.YamlFrontMatterVisitor;
@@ -27,11 +29,13 @@ final class StoredSkills {
     private StoredSkills() {}
 
     /**
-     * Makes the same skill of these files as {@code FileSystemSkillLoader}, which reads them only from a directory. Call
-     * it before you save an edit too: a skill that LangChain4j refuses would stop the agent below.
+     * Makes the same skill of these files as {@code FileSystemSkillLoader}, which reads them only from a directory.
+     *
+     * @throws IllegalArgumentException if LangChain4j refuses the skill, for example because it has no description
      */
     static Skill toSkill(Map<String, String> files) {
-        String markdown = files.get("SKILL.md");
+        String markdown = Optional.ofNullable(files.get("SKILL.md"))
+                .orElseThrow(() -> new IllegalArgumentException("a skill needs a SKILL.md"));
         YamlFrontMatterVisitor frontMatter = new YamlFrontMatterVisitor();
         PARSER.parse(markdown).accept(frontMatter);
         Map<String, List<String>> header = frontMatter.getData();
@@ -46,6 +50,15 @@ final class StoredSkills {
                         .map(file -> SkillResource.builder().relativePath(file.getKey()).content(file.getValue()).build())
                         .toList())
                 .build();
+    }
+
+    /**
+     * Saves all files of a skill, but only if LangChain4j accepts them. One skill that it refuses would stop the agent,
+     * whatever the message is about.
+     */
+    static long save(Naite naite, String bundle, long expectedVersion, Map<String, String> files, Commit commit) {
+        toSkill(files);
+        return naite.save(bundle, expectedVersion, files, commit);
     }
 
     /**

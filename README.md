@@ -191,7 +191,7 @@ scripts/pg-start.sh && ./gradlew :example-langchain4j:run
 ```
 
 [StoredSkills.java](example-langchain4j/src/main/java/io/github/colamong/naite/example/langchain4j/StoredSkills.java)
-turns a version into a `Skill` of LangChain4j 1.26 in about 15 lines. About half of them read the front matter of `SKILL.md`,
+turns a version into a `Skill` of LangChain4j 1.26 in 18 lines. Nearly half of them read the front matter of `SKILL.md`,
 because LangChain4j does that only for files in a directory or on the classpath. Images and other binary files of a skill do not
 fit in naite. What a chat memory holds from an older version stays there after a restore.
 

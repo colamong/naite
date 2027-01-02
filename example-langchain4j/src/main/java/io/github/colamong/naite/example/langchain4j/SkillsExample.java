@@ -5,7 +5,6 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.test.mock.MockChatModel;
-import io.github.colamong.naite.Changes;
 import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.example.langchain4j.StoredSkills.Assistant;
@@ -19,29 +18,6 @@ import org.postgresql.ds.PGSimpleDataSource;
  * {@code ./gradlew :example-langchain4j:run}. Each run adds two small bundles of its own and leaves them there.
  */
 public final class SkillsExample {
-
-    private static final String REFUND = """
-            ---
-            name: refund
-            description: Decides whether a customer gets the money back
-            ---
-
-            Accept a return within 30 days.
-            Read references/exceptions.md before you refuse one.
-            """;
-    private static final String EXCEPTIONS = """
-            # Exceptions
-
-            Damaged goods can be returned at any time.
-            """;
-    private static final String SHIPPING = """
-            ---
-            name: shipping
-            description: Tells a customer when a parcel arrives
-            ---
-
-            Promise delivery within 5 days.
-            """;
 
     private SkillsExample() {}
 
@@ -62,27 +38,48 @@ public final class SkillsExample {
         String run = "example-langchain4j/" + UUID.randomUUID(); // Leaves the bundles of others alone.
         String refund = run + "/refund";
         String shipping = run + "/shipping";
-        long good = naite.save(
-                refund,
-                0,
-                Map.of("SKILL.md", REFUND, "references/exceptions.md", EXCEPTIONS),
-                Commit.by("Mina").message("Write down the refund policy"));
-        long slow = naite.save(shipping, 0, Map.of("SKILL.md", SHIPPING));
+        long good = StoredSkills.save(
+                naite, refund, 0, refundFiles("30 days"), Commit.by("Mina").message("Write down the refund policy"));
+        long slow = StoredSkills.save(naite, shipping, 0, shippingFiles("5 days"), Commit.by("Mina"));
         Assistant assistant = StoredSkills.assistant(modelThatRepeatsTheSkill(), naite, refund, shipping);
         out.println("The agent is told:\n" + assistant.chat("refund"));
 
-        long bad = naite.save(
-                refund,
-                good,
-                Changes.builder().put("SKILL.md", REFUND.replace("30 days", "3 days")).build(),
-                Commit.by("Jonas").message("Shorten the return period"));
-        naite.save(shipping, slow, Map.of("SKILL.md", SHIPPING.replace("5 days", "2 days")));
+        long bad = StoredSkills.save(
+                naite, refund, good, refundFiles("3 days"), Commit.by("Jonas").message("Shorten the return period"));
+        StoredSkills.save(naite, shipping, slow, shippingFiles("2 days"), Commit.by("Jonas"));
         out.println("\nJonas changes the skill:\n" + naite.diff(refund, good, bad).toUnifiedDiff());
         out.println("The same agent is now told:\n" + assistant.chat("refund"));
 
         naite.restore(refund, good, bad, Commit.by("Mina").message("Back to 30 days"));
         out.println("\nMina restores this skill only:\n" + assistant.chat("refund"));
         out.println("\nThe other skill keeps its change:\n" + assistant.chat("shipping"));
+    }
+
+    private static Map<String, String> refundFiles(String period) {
+        return Map.of("SKILL.md", """
+                ---
+                name: refund
+                description: Decides whether a customer gets the money back
+                ---
+
+                Accept a return within %s.
+                Read references/exceptions.md before you refuse one.
+                """.formatted(period), "references/exceptions.md", """
+                # Exceptions
+
+                Damaged goods can be returned at any time.
+                """);
+    }
+
+    private static Map<String, String> shippingFiles(String period) {
+        return Map.of("SKILL.md", """
+                ---
+                name: shipping
+                description: Tells a customer when a parcel arrives
+                ---
+
+                Promise delivery within %s.
+                """.formatted(period));
     }
 
     /** Stands in for a real model: activates the skill that the message names, and answers with what the skill says. */

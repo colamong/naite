@@ -1,7 +1,7 @@
 package io.github.colamong.naite.example.langchain4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -9,6 +9,7 @@ import dev.langchain4j.skills.FileSystemSkillLoader;
 import dev.langchain4j.skills.Skill;
 import dev.langchain4j.test.mock.MockChatModel;
 import io.github.colamong.naite.Changes;
+import io.github.colamong.naite.Commit;
 import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.TestDatabase;
 import io.github.colamong.naite.VersionInfo;
@@ -90,10 +91,33 @@ class StoredSkillsTest {
     }
 
     @Test
-    void refusesASkillThatLangChain4jWouldRefuse() {
-        assertThatThrownBy(() -> StoredSkills.toSkill(Map.of("SKILL.md", "---\nname: a\n---\nText\n")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("description");
+    void anEditThatLangChain4jWouldRefuseChangesNothing() {
+        long good = StoredSkills.save(
+                naite, "greet", 0, Map.of("SKILL.md", skillFile("greet", "Says hello", "Say hello.")), Commit.none());
+        StoredSkills.save(
+                naite, "leave", 0, Map.of("SKILL.md", skillFile("leave", "Says goodbye", "Say bye.")), Commit.none());
+
+        assertThat(refusal(Map.of("SKILL.md", skillFile("greet", "", "Say hello.")), good)).contains("description");
+        assertThat(refusal(Map.of("SKILL.md", ""), good)).contains("name");
+        assertThat(refusal(Map.of("notes.md", "Say hello.\n"), good)).contains("SKILL.md");
+
+        assertThat(naite.versions("greet")).hasSize(1);
+        MockChatModel model = MockChatModel.thatCallsTool("activate_skill", Map.of("skill_name", "leave"))
+                .thenResponds("one")
+                .thenCallsTool("activate_skill", Map.of("skill_name", "greet"))
+                .thenResponds("two");
+        Assistant assistant = StoredSkills.assistant(model, naite, "greet", "leave");
+        assistant.chat("Hello");
+        assertThat(toolResult(model)).isEqualTo("Say bye.");
+        assistant.chat("Hello");
+        assertThat(toolResult(model)).isEqualTo("Say hello.");
+    }
+
+    private static String refusal(Map<String, String> files, long expectedVersion) {
+        return catchThrowableOfType(
+                        IllegalArgumentException.class,
+                        () -> StoredSkills.save(naite, "greet", expectedVersion, files, Commit.none()))
+                .getMessage();
     }
 
     @Test
