@@ -52,7 +52,9 @@ class StoredSkillsTest {
                 "SKILL.md", """
                         ---
                         name: invoices
-                        description: "Checks invoices: totals, taxes & dates"
+                        description:
+                          - "Checks invoices: totals, taxes & dates"
+                          - Checks nothing else
                         license: Apache-2.0
                         metadata:
                           author: ada
@@ -69,6 +71,7 @@ class StoredSkillsTest {
                 "references/taxes.md", "# Taxes\n\n| Country | Rate |\n|---|---|\n| DE | 19 % |\n",
                 "assets/template.html", "<p>{{total}} 원</p>\n",
                 "references/todo.md", "",
+                "references/SKILL.md", "# The skill of something else\n",
                 "scripts/check.py", "print('ok')\n");
         for (Map.Entry<String, String> file : files.entrySet()) {
             Path path = directory.resolve(file.getKey());
@@ -81,7 +84,7 @@ class StoredSkillsTest {
         Skill stored = StoredSkills.toSkill(naite.latest("invoices").orElseThrow().documents());
 
         assertThat(stored.name()).isEqualTo(expected.name()).isEqualTo("invoices");
-        assertThat(stored.description()).isEqualTo(expected.description()).contains("totals, taxes & dates");
+        assertThat(stored.description()).isEqualTo(expected.description()).endsWith("taxes & dates");
         assertThat(stored.content()).isEqualTo(expected.content()).startsWith("# Invoices").endsWith("the lines.");
         assertThat(stored.resources()).hasSize(2).hasSameElementsAs(expected.resources());
     }

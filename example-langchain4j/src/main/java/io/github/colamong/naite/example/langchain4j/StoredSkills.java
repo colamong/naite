@@ -6,6 +6,7 @@ import dev.langchain4j.skills.Skill;
 import dev.langchain4j.skills.SkillResource;
 import dev.langchain4j.skills.Skills;
 import io.github.colamong.naite.Naite;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -33,13 +34,15 @@ final class StoredSkills {
         String markdown = files.get("SKILL.md");
         YamlFrontMatterVisitor frontMatter = new YamlFrontMatterVisitor();
         PARSER.parse(markdown).accept(frontMatter);
+        Map<String, List<String>> header = frontMatter.getData();
         return Skill.builder()
-                .name(String.join("", frontMatter.getData().getOrDefault("name", List.of())))
-                .description(String.join("", frontMatter.getData().getOrDefault("description", List.of())))
-                .content(markdown.substring(markdown.indexOf("\n---", 3) + 4).trim())
+                .name(header.getOrDefault("name", List.of()).stream().findFirst().orElse(null))
+                .description(header.getOrDefault("description", List.of()).stream().findFirst().orElse(null))
+                .content(List.of(markdown.split("\n---", 2)).getLast().trim())
                 .resources(files.entrySet().stream()
-                        .filter(file -> !file.getKey().equals("SKILL.md") && !file.getKey().startsWith("scripts/"))
-                        .filter(file -> !file.getValue().isBlank())
+                        .filter(file -> !Path.of(file.getKey()).endsWith("SKILL.md"))
+                        .filter(file -> !Path.of(file.getKey()).startsWith("scripts"))
+                        .filter(file -> !file.getValue().trim().isEmpty())
                         .map(file -> SkillResource.builder().relativePath(file.getKey()).content(file.getValue()).build())
                         .toList())
                 .build();
