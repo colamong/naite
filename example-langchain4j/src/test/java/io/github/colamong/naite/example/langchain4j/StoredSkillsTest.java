@@ -98,7 +98,9 @@ class StoredSkillsTest {
                 naite, "leave", 0, Map.of("SKILL.md", skillFile("leave", "Says goodbye", "Say bye.")), Commit.none());
 
         assertThat(refusal(Map.of("SKILL.md", skillFile("greet", "", "Say hello.")), good)).contains("description");
-        assertThat(refusal(Map.of("SKILL.md", ""), good)).contains("name");
+        assertThat(refusal(Map.of("SKILL.md", ""), good)).contains("front matter");
+        assertThat(refusal(Map.of("SKILL.md", "\n" + skillFile("greet", "Says hello", "Say hello.")), good))
+                .contains("front matter");
         assertThat(refusal(Map.of("notes.md", "Say hello.\n"), good)).contains("SKILL.md");
 
         assertThat(naite.versions("greet")).hasSize(1);
@@ -220,6 +222,10 @@ class StoredSkillsTest {
         assertThat(naite.versions(bundleOfTheExample("/shipping")))
                 .extracting(VersionInfo::version)
                 .containsExactly(2L, 1L);
+
+        SkillsExample.run(naite, new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        assertThat(naite.versions(refund)).hasSize(3);
+        assertThat(naite.bundles()).filteredOn(name -> name.endsWith("/refund")).hasSize(2);
     }
 
     private static String bundleOfTheExample(String ending) {

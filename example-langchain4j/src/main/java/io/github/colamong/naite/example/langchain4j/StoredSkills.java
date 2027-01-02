@@ -10,7 +10,6 @@ import io.github.colamong.naite.Naite;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Stream;
 import org.commonmark.ext.front.matter.YamlFrontMatterExtension;
 import org.commonmark.ext.front.matter.YamlFrontMatterVisitor;
@@ -29,13 +28,16 @@ final class StoredSkills {
     private StoredSkills() {}
 
     /**
-     * Makes the same skill of these files as {@code FileSystemSkillLoader}, which reads them only from a directory.
+     * Makes the same skill of these files as {@code FileSystemSkillLoader}, which reads them only from a directory. The
+     * keys are paths as a directory listing would show them, such as {@code references/rules.md}.
      *
      * @throws IllegalArgumentException if LangChain4j refuses the skill, for example because it has no description
      */
     static Skill toSkill(Map<String, String> files) {
-        String markdown = Optional.ofNullable(files.get("SKILL.md"))
-                .orElseThrow(() -> new IllegalArgumentException("a skill needs a SKILL.md"));
+        String markdown = files.getOrDefault("SKILL.md", "");
+        if (!markdown.startsWith("---")) {
+            throw new IllegalArgumentException("a skill needs a SKILL.md that starts with its front matter");
+        }
         YamlFrontMatterVisitor frontMatter = new YamlFrontMatterVisitor();
         PARSER.parse(markdown).accept(frontMatter);
         Map<String, List<String>> header = frontMatter.getData();
