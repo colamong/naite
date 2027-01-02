@@ -2,7 +2,7 @@
 
 Before 1.0, minor versions may change the API. Every version reads what earlier versions stored, starting with 0.1.0.
 
-## 0.6.0 (not released yet)
+## Unreleased
 
 - [example-langchain4j](example-langchain4j) keeps the skills of a LangChain4j agent in naite and restores one of them. It is not
   published, and the library has not changed.
