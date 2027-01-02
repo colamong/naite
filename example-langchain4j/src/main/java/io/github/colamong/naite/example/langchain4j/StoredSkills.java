@@ -8,7 +8,6 @@ import dev.langchain4j.skills.Skills;
 import io.github.colamong.naite.Naite;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.commonmark.ext.front.matter.YamlFrontMatterExtension;
 import org.commonmark.ext.front.matter.YamlFrontMatterVisitor;
@@ -47,19 +46,23 @@ final class StoredSkills {
     }
 
     /**
-     * Makes an agent that reads the latest version of its skills for each message, so that it need not be built again
-     * after a save or a restore. What a chat memory holds from an older version stays there.
+     * Makes an agent that reads the latest version of each skill once for each message, so that a save or a restore
+     * counts from the next message on. The skills are read one after another, so two that were saved together may differ
+     * for one message. What a chat memory holds from an older version stays there.
      */
-    static Assistant assistant(ChatModel model, Naite naite, String... names) {
-        Supplier<Skills> latest = () -> Skills.from(Stream.of(names)
-                .map(name -> toSkill(naite.latest(name).orElseThrow().documents()))
-                .toList());
-        return AiServices.builder(Assistant.class)
-                .chatModel(model)
-                // Not systemMessage(...), which would take {{this}} in a description for a variable.
-                .systemMessageTransformer(none -> "If one of these skills fits the message, activate it first:\n"
-                        + latest.get().formatAvailableSkills())
-                .toolProvider(request -> latest.get().toolProvider().provideTools(request))
-                .build();
+    static Assistant assistant(ChatModel model, Naite naite, String... bundles) {
+        return message -> {
+            Skills skills = Skills.from(Stream.of(bundles)
+                    .map(bundle -> toSkill(naite.latest(bundle).orElseThrow().documents()))
+                    .toList());
+            return AiServices.builder(Assistant.class)
+                    .chatModel(model)
+                    // Not systemMessage(...), which would take {{this}} in a description for a variable.
+                    .systemMessageTransformer(none -> "If one of these skills fits the message, activate it first:\n"
+                            + skills.formatAvailableSkills())
+                    .toolProvider(skills.toolProvider())
+                    .build()
+                    .chat(message);
+        };
     }
 }

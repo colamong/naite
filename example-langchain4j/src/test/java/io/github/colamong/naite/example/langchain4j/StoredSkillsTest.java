@@ -13,13 +13,17 @@ import io.github.colamong.naite.Naite;
 import io.github.colamong.naite.TestDatabase;
 import io.github.colamong.naite.VersionInfo;
 import io.github.colamong.naite.example.langchain4j.StoredSkills.Assistant;
+import io.github.colamong.naite.jdbc.PostgresStorage;
+import io.github.colamong.naite.spi.BundleStorage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -117,6 +121,44 @@ class StoredSkillsTest {
         assistant.chat("Hello");
         assertThat(systemMessage(model)).contains("Takes goods back");
         assertThat(toolResult(model)).isEqualTo("30 days\n");
+    }
+
+    @Test
+    void aMessageSeesOneVersionOfASkillEvenIfSomeoneSavesMeanwhile() {
+        String bundle = "parcels";
+        long first = naite.save(bundle, 0, Map.of("SKILL.md", skillFile(bundle, "Old summary", "Old text")));
+        Runnable edit = () ->
+                naite.save(bundle, first, Map.of("SKILL.md", skillFile(bundle, "New summary", "New text")));
+        MockChatModel model = MockChatModel.thatCallsTool("activate_skill", Map.of("skill_name", bundle))
+                .thenResponds("one")
+                .thenCallsTool("activate_skill", Map.of("skill_name", bundle))
+                .thenResponds("two");
+        Assistant assistant = StoredSkills.assistant(model, naiteThatRunsAfterItsFirstRead(edit), bundle);
+
+        assistant.chat("Hello");
+        assertThat(naite.versions(bundle)).hasSize(2);
+        assertThat(systemMessage(model)).contains("Old summary");
+        assertThat(toolResult(model)).isEqualTo("Old text");
+
+        assistant.chat("Hello");
+        assertThat(systemMessage(model)).contains("New summary");
+        assertThat(toolResult(model)).isEqualTo("New text");
+    }
+
+    private static Naite naiteThatRunsAfterItsFirstRead(Runnable work) {
+        BundleStorage storage = new PostgresStorage(DATABASE.dataSource());
+        AtomicBoolean done = new AtomicBoolean();
+        return Naite.using((BundleStorage) Proxy.newProxyInstance(
+                        BundleStorage.class.getClassLoader(),
+                        new Class<?>[] {BundleStorage.class},
+                        (proxy, method, args) -> {
+                            Object result = method.invoke(storage, args);
+                            if (method.getName().equals("load") && done.compareAndSet(false, true)) {
+                                work.run();
+                            }
+                            return result;
+                        }))
+                .build();
     }
 
     private static String systemMessage(MockChatModel model) {
