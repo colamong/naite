@@ -1,0 +1,147 @@
+package io.github.colamong.naite.example.langchain4j;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.skills.FileSystemSkillLoader;
+import dev.langchain4j.skills.Skill;
+import dev.langchain4j.test.mock.MockChatModel;
+import io.github.colamong.naite.Changes;
+import io.github.colamong.naite.Naite;
+import io.github.colamong.naite.TestDatabase;
+import io.github.colamong.naite.VersionInfo;
+import io.github.colamong.naite.example.langchain4j.StoredSkills.Assistant;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.io.TempDir;
+
+class StoredSkillsTest {
+
+    @RegisterExtension
+    static final TestDatabase DATABASE = new TestDatabase();
+
+    private static Naite naite;
+
+    @BeforeAll
+    static void createTables() {
+        Naite.createSchema(DATABASE.dataSource());
+        naite = Naite.jdbc(DATABASE.dataSource()).build();
+    }
+
+    private static String skillFile(String name, String description, String instructions) {
+        return "---\nname: " + name + "\ndescription: " + description + "\n---\n\n" + instructions + "\n";
+    }
+
+    @Test
+    void readsTheSameSkillAsLangChain4jDoesFromADirectory(@TempDir Path directory) throws IOException {
+        Map<String, String> files = Map.of(
+                "SKILL.md", """
+                        ---
+                        name: invoices
+                        description: "Checks invoices: totals, taxes & dates"
+                        license: Apache-2.0
+                        metadata:
+                          author: ada
+                        ---
+
+                        # Invoices
+
+                        Read `references/taxes.md` first.
+
+                        ---
+
+                        Then add up the lines.
+                        """,
+                "references/taxes.md", "# Taxes\n\n| Country | Rate |\n|---|---|\n| DE | 19 % |\n",
+                "assets/template.html", "<p>{{total}} 원</p>\n",
+                "references/todo.md", "",
+                "scripts/check.py", "print('ok')\n");
+        for (Map.Entry<String, String> file : files.entrySet()) {
+            Path path = directory.resolve(file.getKey());
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, file.getValue());
+        }
+        Skill expected = FileSystemSkillLoader.loadSkill(directory);
+
+        naite.save("invoices", 0, files);
+        Skill stored = StoredSkills.toSkill(naite.latest("invoices").orElseThrow().documents());
+
+        assertThat(stored.name()).isEqualTo(expected.name()).isEqualTo("invoices");
+        assertThat(stored.description()).isEqualTo(expected.description()).contains("totals, taxes & dates");
+        assertThat(stored.content()).isEqualTo(expected.content()).startsWith("# Invoices").endsWith("the lines.");
+        assertThat(stored.resources()).hasSize(2).hasSameElementsAs(expected.resources());
+    }
+
+    @Test
+    void refusesASkillThatLangChain4jWouldRefuse() {
+        assertThatThrownBy(() -> StoredSkills.toSkill(Map.of("SKILL.md", "---\nname: a\n---\nText\n")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("description");
+    }
+
+    @Test
+    void anAgentThatKeepsRunningSeesEveryNewVersion() {
+        long first = naite.save("returns", 0, Map.of(
+                "SKILL.md", skillFile("returns", "Takes goods back", "See rules.md."), "rules.md", "30 days\n"));
+        MockChatModel model = MockChatModel.thatCallsTool("activate_skill", Map.of("skill_name", "returns"))
+                .thenResponds("one")
+                .thenCallsTool("read_skill_resource", Map.of("skill_name", "returns", "relative_path", "rules.md"))
+                .thenResponds("two")
+                .thenCallsTool("read_skill_resource", Map.of("skill_name", "returns", "relative_path", "rules.md"))
+                .thenResponds("three");
+        Assistant assistant = StoredSkills.assistant(model, naite, "returns");
+
+        assistant.chat("Hello");
+        assertThat(systemMessage(model)).contains("<name>returns</name>", "Takes goods back");
+        assertThat(toolResult(model)).isEqualTo("See rules.md.");
+
+        long second = naite.save("returns", first, Changes.builder()
+                .put("SKILL.md", skillFile("returns", "Refuses {{all}} goods", "See rules.md."))
+                .put("rules.md", "3 days\n")
+                .build());
+        assistant.chat("Hello");
+        assertThat(systemMessage(model)).contains("Refuses {{all}} goods");
+        assertThat(toolResult(model)).isEqualTo("3 days\n");
+
+        naite.restore("returns", first, second);
+        assistant.chat("Hello");
+        assertThat(systemMessage(model)).contains("Takes goods back");
+        assertThat(toolResult(model)).isEqualTo("30 days\n");
+    }
+
+    private static String systemMessage(MockChatModel model) {
+        return ((SystemMessage) model.lastRequest().messages().getFirst()).text();
+    }
+
+    private static String toolResult(MockChatModel model) {
+        return ((ToolExecutionResultMessage) model.lastRequest().messages().getLast()).text();
+    }
+
+    @Test
+    void theExampleRestoresOneSkillAndLeavesTheOtherAlone() {
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        SkillsExample.run(naite, new PrintStream(printed, true, StandardCharsets.UTF_8));
+
+        assertThat(printed.toString(StandardCharsets.UTF_8))
+                .containsSubsequence(
+                        "within 30 days",
+                        "-Accept a return within 30 days.",
+                        "+Accept a return within 3 days.",
+                        "within 3 days",
+                        "within 30 days",
+                        "within 2 days");
+        assertThat(naite.diff("refund", 1, 3).changes()).isEmpty();
+        assertThat(naite.versions("refund")).extracting(VersionInfo::version).containsExactly(3L, 2L, 1L);
+        assertThat(naite.versions("shipping")).extracting(VersionInfo::version).containsExactly(2L, 1L);
+    }
+}

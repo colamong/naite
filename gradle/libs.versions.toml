@@ -10,6 +10,7 @@ hdrhistogram = "2.2.2"
 javers = "7.14.2"
 hibernate = "7.4.18.Final"
 spring-boot = "4.1.4"
+langchain4j = "1.26.0"
 publish = "0.37.0"
 japicmp = "0.4.6"
 
@@ -29,6 +30,9 @@ envers = { module = "org.hibernate.orm:hibernate-envers", version.ref = "hiberna
 spring-boot-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
 spring-boot-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }
 spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+langchain4j-bom = { module = "dev.langchain4j:langchain4j-bom", version.ref = "langchain4j" }
+langchain4j-skills = { module = "dev.langchain4j:langchain4j-skills" }
+langchain4j-test = { module = "dev.langchain4j:langchain4j-test" }
 
 [plugins]
 publish = { id = "com.vanniktech.maven.publish", version.ref = "publish" }

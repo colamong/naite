@@ -318,6 +318,7 @@ payload에 적힌 크기도 이 제한으로 확인한 뒤 메모리를 잡는�
 | `….naite.memory`, `….naite.jdbc` | 저장소 구현 |
 | `naite-spring-boot-starter` | 자동 설정, 표 만들기, `@Transactional` 참여 |
 | `example` | 버전 목록·비교·복원 화면이 있는 작은 예제. 배포하지 않는다 |
+| `example-langchain4j` | LangChain4j 에이전트의 스킬을 저장하고 되돌리는 예제. 배포하지 않는다 |
 | `bench` | 벤치마크. 배포하지 않는다 |
 
 - 메모리용도 같은 부호화와 복원 코드를 쓴다. 저장 형식의 결함을 DB 없이 찾을 수 있다.
