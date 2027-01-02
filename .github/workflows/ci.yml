@@ -47,7 +47,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: ./gradlew :naite:build :naite-spring-boot-starter:build :example:build -PspringBoot=${{ matrix.spring-boot }}
+      - run: ./gradlew :naite:build :naite-spring-boot-starter:build :example:build :example-langchain4j:build -PspringBoot=${{ matrix.spring-boot }}
       - run: scripts/check-quickstart.sh ${{ matrix.spring-boot }}
       - run: scripts/check-readme.py
       - name: Benchmarks still compile
